@@ -78,7 +78,7 @@ const SITE = {
         { image: "atlas-profile", caption: "A profile page, with posts, reposts, comments, friends and linked profiles.",
           alt: "Screenshot of an ATLAS profile page: a profile card with avatar, verified badge, online status and follower counts over a landscape background, tabs for posts, reposts and comments, and a friends panel." },
         // phone: true shows the picture narrower, like a phone screen.
-        { image: "atlas-mobile", phone: true, caption: "The same profile page on a phone: everything stacks into one column.",
+        { image: "atlas-mobile", phone: true, caption: "On a phone.",
           alt: "Screenshot of ATLAS on a phone: a profile card with photo, name, online status and follower counts, full-width Edit Profile and Sign Out buttons, a friends list, linked profiles, and Posts, Reposts and Comments tabs." }
       ],
       imageAlt: "Screenshot of the ATLAS home feed in dark mode: a For You tab, hashtag tabs, a post box with image and poll buttons, several posts with comment, repost, quote and like buttons, and a friends list on the right."
@@ -461,9 +461,14 @@ figcaption b { color: var(--ink); }
 /* Extra screenshots under the main one. */
 .more-shot { margin-top: 1.5rem; }
 .more-caption { font-size: .85rem; color: var(--muted); margin: .6rem 0 0; }
-/* Phone screenshots: narrower and centred, with rounded corners like a phone screen. */
-.more-shot.is-phone { max-width: 300px; margin-inline: auto; }
-.more-shot.is-phone img { border-radius: 18px; }
+/* Extra screenshots sit side by side in one row. A normal screenshot takes
+   4 shares of the width and a phone screenshot takes 1 (that makes both the same
+   height for these pictures), so the phone one sits
+   neatly next to the desktop one instead of on its own line. */
+.more-row { display: flex; gap: 1rem; align-items: flex-start; margin-top: 1.5rem; }
+.more-row .more-shot { flex: 4; margin-top: 0; min-width: 0; }
+.more-row .more-shot.is-phone { flex: 1; }
+.more-shot.is-phone img { border-radius: 10px; }
 
 /* =====================================================================
    PHONE LAYOUT (screens narrower than 600px), modelled on ATLAS mobile:
@@ -955,11 +960,11 @@ $("#projects").innerHTML = SITE.projects.map((p, i) => `
     <figure class="measured">
       ${p.image ? `<img src="${EMBEDDED_IMAGES[p.image] || p.image}" alt="${p.imageAlt}">` : projectSketch(p.title)}
       <figcaption><b>Fig. ${i + 2}</b> ${p.title}, ${p.year}. ${p.image ? "The home feed." : "Sketch stands in for a screenshot."}</figcaption>
-      ${(p.moreImages || []).map((m, j) => `
+      <div class="more-row">${(p.moreImages || []).map((m, j) => `
         <div class="more-shot${m.phone ? " is-phone" : ""}">
           <img src="${EMBEDDED_IMAGES[m.image] || m.image}" alt="${m.alt}" loading="lazy">
           <p class="more-caption"><b>Fig. ${i + 2}${"bcdefg"[j]}</b> ${m.caption}</p>
-        </div>`).join("")}
+        </div>`).join("")}</div>
     </figure>
     <div>
       <p class="kicker">${p.kicker} · ${p.year}</p>
