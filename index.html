@@ -262,12 +262,16 @@ a, button, .room, .dim, .card-hover { transition: color .2s ease, background-col
 }
 .running-head .title:hover { text-decoration: none; color: var(--accent); }
 .logo-mark { width: 26px; height: 26px; color: var(--accent); flex: none; }
-.running-head nav { flex: 1; overflow-x: auto; }
-.running-head ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; justify-content: flex-end; }
+/* On narrow screens the links can slide sideways, but we hide the scrollbar itself
+   (it was showing up because the link padding made the bar slightly taller than its box). */
+.running-head nav { flex: 1; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.running-head nav::-webkit-scrollbar { display: none; }
+/* width: max-content + margin-left: auto pushes the links right while still letting them scroll on small screens. */
+.running-head ul { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: 1.5rem; width: max-content; }
 .running-head nav a {
   font-family: var(--display); font-weight: 600; font-size: .95rem; color: var(--muted); white-space: nowrap;
 }
-.running-head nav a { padding-block: 1.1rem 1rem; border-bottom: 2px solid transparent; }
+.running-head nav a { display: block; padding-block: 1rem calc(1rem - 2px); border-bottom: 2px solid transparent; }
 .running-head nav a:hover { color: var(--ink); text-decoration: none; border-bottom-color: var(--accent); }
 
 /* =====================================================================
