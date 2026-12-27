@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Weather, CANOPY } from './weather.js';
+import { SCENES } from './presets.js';
+import { makeGround } from './ground.js';
+import { makeRain, makeLeaves } from './rain.js';
+import { makeWorld, makeSky } from './world.js';
+import { makePost } from './post.js';
+import { Sound } from './audio.js';
+
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KEY = 'storm-settings', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+const fail = m => { $('go').hidden = true; $('msg').textContent = m; };
+
+async function boot(kept) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); }
+  catch { return fail('This needs WebGL 2, and this browser has it turned off or does not support it.'); }
+  renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
+
+  // ---- load, with honest progress
+  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', wall_c: 'jpg', wall_n: 'jpg', leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01'];
+  let done = 0; const total = Object.keys(TEX).length + GLB.length, tick = v => { $('bar').style.width = ++done / total * 100 + '%'; return v; };
+  const tex = {}, glb = {}, tl = new THREE.TextureLoader(), gl = new GLTFLoader();
+  await Promise.all([
+    ...Object.entries(TEX).map(async ([n, e]) => { const t = tick(await tl.loadAsync(`assets/${n}.${e}`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!n.endsWith('_n')) t.colorSpace = THREE.SRGBColorSpace; tex[n] = t; }),
+    ...GLB.map(async n => { glb[n] = tick(await gl.loadAsync(`assets/${n}.glb`).catch(() => null))?.scene; }),   // props are optional
+    document.fonts?.load('900 80px Overpass').catch(() => {})
+  ]);
+
+  // ---- build
+  const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
+  for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
+  if (typeof saved.vol === 'number') sound.vol = saved.vol;
+  if (calm) W.p.lightning = W.live.lightning = 0; W.calmFlash = calm;
+  const camera = new THREE.PerspectiveCamera(64, 1, .08, 900);
+  const post = makePost(renderer, W), world = makeWorld(W, tex, glb), ground = makeGround(W, tex, post.refl), rain = makeRain(W), leaves = makeLeaves(W, tex.leaf);
+  world.scene.add(ground, leaves, makeSky(W));
+
+  // a small sky-only environment so wet metal and paint have something to reflect
+  const env = new THREE.Scene(); env.add(makeSky(W)); const pm = new THREE.PMREMGenerator(renderer); let envT = -1, envRT;
+  const refreshEnv = () => { if (Math.abs(W.live.time - envT) < .02) return; envT = W.live.time; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
+
+  // ---- you
+  const me = { x: 14, z: 13.5, yaw: .98, pitch: .03, vx: 0, vz: 0, bob: 0 }, keys = new Set(), camV = new THREE.Vector3(), last = new THREE.Vector3();
+  if (kept?.me) Object.assign(me, kept.me);
+  const move = { x: 0, y: 0 };
+  const walk = dt => {
+    const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); let f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - move.y, s = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + move.x;
+    const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } const v = keys.has('ShiftLeft') ? 5.2 : 2.3, sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), e = 1 - Math.exp(-dt * 9);
+    me.vx += ((-sn * f + cs * s) * v - me.vx) * e; me.vz += ((-cs * f - sn * s) * v - me.vz) * e; me.x += me.vx * dt; me.z += me.vz * dt;
+    for (const [x0, z0, x1, z1] of world.solids) { const r = .32, a = x0 - r, b = z0 - r, c = x1 + r, d = z1 + r; if (me.x > a && me.x < c && me.z > b && me.z < d) { const m = [me.x - a, c - me.x, me.z - b, d - me.z], i = m.indexOf(Math.min(...m)); if (i === 0) me.x = a; else if (i === 1) me.x = c; else if (i === 2) me.z = b; else me.z = d; } }
+    me.x = Math.max(-48, Math.min(48, me.x)); me.z = Math.max(-28, Math.min(50, me.z)); me.bob += Math.hypot(me.vx, me.vz) * dt;
+  };
+
+  // ---- frame
+  let detail = 1, scale = 1, avg = 14, held = 0, mode = saved.quality || 'auto';
+  const cap = () => Math.min(devicePixelRatio || 1, 1.5);
+  const resize = () => { const w = innerWidth, h = innerHeight, r = Math.min(cap() * scale, 2200 / Math.max(w, 1)); renderer.setPixelRatio(1); renderer.setSize(Math.max(2, w * r | 0), Math.max(2, h * r | 0), false); post.size(Math.max(2, w * r | 0), Math.max(2, h * r | 0)); camera.aspect = w / h; camera.fov = w < h ? 78 : 64; camera.updateProjectionMatrix(); };
+  const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 64000 * detail | 0; resize(); };
+  addEventListener('resize', resize); quality(mode); refreshEnv();
+  const eye = { x: 0, y: 0, z: 0, fov: 1 };
+  let gLocal = .5, cover = 0; W.nextFront = 3;
+  const step = (dt, draw = true) => {
+    walk(dt); W.update(dt, me); refreshEnv();
+    const g = gLocal = W.gustAt(me.x, me.z), t = W.time, k = calm ? 0 : Math.min(1, W.live.wind / 18) * g;
+    const buf = (a, b) => Math.sin(t * a) * .6 + Math.sin(t * b + 1.3) * .4;
+    camera.position.set(me.x, 1.66 + (calm ? 0 : Math.sin(me.bob * 4.2) * .018), me.z);
+    camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); camera.updateMatrixWorld();
+    const inX = CANOPY.hx - Math.abs(me.x), inZ = CANOPY.hz - Math.abs(me.z); cover += (Math.max(0, Math.min(1, Math.min(inX, inZ) / 1.6 + .3)) - cover) * Math.min(1, dt * 4);
+    Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
+    camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
+    rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
+    world.grass.material.uniforms.uPix.value = 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y;
+    sound.update(W, g, cover, me.yaw, document.hidden);
+    if (draw) { renderer.info.reset(); post.render(world, ground, rain.scene, camera); }
+  };
+  W.onBolt = b => sound.thunder(b, me.yaw);
+  let prev = 0, ui = 0;
+  const loop = now => {
+    const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
+    avg += (ms - avg) * .04; held += ms;
+    if (mode === 'auto' && held > 2500 && !document.hidden) {                 // trade pixels for smoothness, never the other way round
+      if (avg > 21 && scale > .42) { scale = Math.max(.42, scale * .86); held = 0; if (scale < .55) { detail = .6; rain.update.detail = detail; world.grass.geometry.instanceCount = 38000; } resize(); }
+      else if (avg < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); held = 0; resize(); }
+    }
+    if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); }
+  };
+  window.storm = { W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+  if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
+
+  // ---- controls
+  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
+  window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
+  const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = W.p[n]; $('vol').value = sound.vol; $('quality').value = mode; };
+  for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { W.p[n] = +e.target.value; save(); });
+  $('vol').addEventListener('input', e => { sound.vol = +e.target.value; save(); }); $('quality').addEventListener('change', e => { quality(e.target.value); save(); });
+  $('reset').onclick = () => { Object.assign(W.p, SCENES.hardRain); if (calm) W.p.lightning = 0; show(); save(); }; show();
+  const squall = () => W.squall(me, 1, 48); $('squall').onclick = squall;
+  const panel = v => { $('panel').hidden = !v; $('tune').setAttribute('aria-expanded', v); }; $('tune').onclick = () => panel($('panel').hidden);
+  let inside = false; const view = $('view'), lock = () => { try { view.requestPointerLock?.()?.catch?.(() => { }); } catch { } };
+  $('go').disabled = false; $('go').textContent = 'Step outside'; $('load').hidden = true;
+  $('go').onclick = async () => { inside = true; $('intro').hidden = true; $('hud').hidden = false; view.focus(); if (matchMedia('(pointer:fine)').matches) lock(); sound.start().catch(() => { $('note').textContent = 'Sound could not load here.'; }); };
+  const look = (dx, dy, k) => { me.yaw -= dx * k; me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - dy * k)); };
+  addEventListener('mousemove', e => { if (document.pointerLockElement === view) look(e.movementX, e.movementY, .0021); });
+  const ptr = new Map();
+  view.addEventListener('pointerdown', e => { if (!inside) return; if (e.pointerType === 'mouse') { panel(false); lock(); } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, walk: e.pointerType !== 'mouse' && e.clientX < innerWidth * .4 }); view.setPointerCapture?.(e.pointerId); });
+  view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
+  for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
+  addEventListener('keydown', e => { if (!inside || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
+    if (e.code === 'KeyG') squall(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+}
+const start = d => boot(d || {}).catch(e => { console.error(e); fail('The storm could not load. Reload the page to try again.'); });
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
