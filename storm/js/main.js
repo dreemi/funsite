@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Weather, PORCH, TOWER, ROAD } from './weather.js';
 import { floorAt, indoors, DOORS } from './station.js';
-import { SCENES, clock, skyFor } from './presets.js';
+import { SCENES, clock, skyFor } from './presets.js?v=2';
 import { makeGround } from './ground.js';
 import { makeRain, makeLeaves } from './rain.js';
 import { makeWorld, makeSky } from './world.js';
@@ -38,7 +38,7 @@ async function boot(kept) {
   ]);
 
   // ---- build
-  const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
+  const W = new Weather(); Object.assign(W.p, SCENES.start); Object.assign(W.live, SCENES.start); const sound = new Sound(), saved = { ...load(), ...kept };
   if (saved.look !== 3) { delete saved.lightning; if (saved.look !== 2) { delete saved.time; if (kept) delete kept.me; } }          // settings from before the darker version
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
   W.p.clear = W.live.clear = skyFor(W.p.rain); const mine = { ...W.p };                                         // your storm; the menu runs its own calm evening
@@ -148,8 +148,9 @@ async function boot(kept) {
   };
   const leave = () => { if (!entered) return; entered = false; keys.clear(); move.x = move.y = 0; document.exitPointerLock?.(); menuTo = 1; if (menu === 0) menu = .001; W.rate = calm ? 9 : .9; Object.assign(W.p, idle); if (BACK) { backdrop(); tell('left'); } W.pulses = []; panel(false); body.className = 'menu'; document.activeElement?.blur?.(); };
   if (BACK) {
+    idle = SCENES.drizzle; Object.assign(W.p, idle); Object.assign(W.live, idle); W.U.uWet.value = .35;
     addEventListener('message', e => { if (e.source !== parent || !e.data) return; if (e.data.storm === 'enter') begin();
-      if (e.data.storm === 'weather') { const at = Math.max(0, Math.min(2, +e.data.at || 0)), a = at < 1 ? SCENES.calm : SCENES.goldenStorm, b = at < 1 ? SCENES.goldenStorm : SCENES.hardRain, m = at < 1 ? at : at - 1; idle = {}; for (const k in a) if (typeof a[k] === 'number') idle[k] = a[k] + (b[k] - a[k]) * m;       // 0 calm sunset, 1 rain with the sun in it, 2 the full storm
+      if (e.data.storm === 'weather') { const at = Math.max(0, Math.min(2, +e.data.at || 0)), a = at < 1 ? SCENES.drizzle : SCENES.goldenStorm, b = at < 1 ? SCENES.goldenStorm : SCENES.hardRain, m = at < 1 ? at : at - 1; idle = {}; for (const k in a) if (typeof a[k] === 'number') idle[k] = a[k] + (b[k] - a[k]) * m;       // 0 drizzle at sunset, 1 rain with the sun in it, 2 the full storm
         idle.lightning *= .6; if (calm) idle.lightning = 0; if (menuTo) { W.rate = .9; Object.assign(W.p, idle); } } });
     $('home').hidden = false; $('home').onclick = leave; $('leave').textContent = 'Back to the site'; $('keys').firstChild.textContent = $('keys').textContent.replace('M menu', 'M back to the site');
   }

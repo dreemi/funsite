@@ -4,6 +4,12 @@
 export const skyFor = rain => Math.max(0, 1 - Math.pow(rain / .95, 1.6));
 
 export const SCENES = {
+  start: {            // what you walk into the first time, before touching any slider: everything about half way
+    name: 'Evening shower', rain: 0.47, wind: 12, gust: 0.47, mist: 0.46, lightning: 0.5, time: 0.52, windAngle: 14, clear: skyFor(0.47)
+  },
+  drizzle: {          // behind the top of the home page: the calm sunset with a little rain in it
+    name: 'Drizzle', rain: 0.2, wind: 4.5, gust: 0.5, mist: 0.1, lightning: 0, time: 0.3, windAngle: 14, clear: skyFor(0.2)
+  },
   calm: {             // the menu: an hour before the storm, sun going down, barely a breeze
     name: 'Calm', rain: 0, wind: 3.2, gust: 0.5, mist: 0, lightning: 0, time: 0.3, windAngle: 14, clear: 1
   },

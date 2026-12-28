@@ -30,3 +30,5 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 **Doors:** `DOORS` in `js/station.js`. The rooms are lit as if every door were shut, and `assets/light_door_*.bin` holds the daylight each open one adds. Outdoor sound is one bus in `js/audio.js` that reaches you through the walls and, separately, through each open door.
 
 **As a background:** the home page loads `/storm/?backdrop` in a frame: no menu, lighter graphics, 30 frames a second. The messages it understands are at the top of `js/main.js`. If the camera or scenes change, retake the `img/sky-*` pictures from `/storm/#hold-still`.
+
+**Browsers keep these files for four hours.** After editing `js/main.js` or `js/presets.js`, raise the `?v=` number where it is loaded (`index.html`, and the import at the top of `main.js`) so visitors get the new one straight away.

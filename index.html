@@ -149,7 +149,7 @@ h1 { font: 700 38px/1.05 var(--display); color: #fff; }
 </head>
 <body>
 <div id="sky" aria-hidden="true">
-  <picture><source media="(max-aspect-ratio: 4/5)" srcset="img/sky-0-tall.jpg"><img class="on" src="img/sky-0-wide.jpg" alt=""></picture>
+  <picture><source media="(max-aspect-ratio: 4/5)" srcset="img/sky-0-tall.jpg?v=2"><img class="on" src="img/sky-0-wide.jpg?v=2" alt=""></picture>
 </div>
 
 <div class="site">
@@ -159,7 +159,7 @@ h1 { font: 700 38px/1.05 var(--display); color: #fff; }
     <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 20a5 5 0 0 1-.6-10 7 7 0 0 1 13.4-.4A5.3 5.3 0 0 1 22.5 20" stroke="#66c0f4"/><path d="M17 14l-4 6.500h5L14.5 27" stroke="#e7b84a"/></svg>
     BLAKE KRUSE
   </a>
-  <span class="weather"><span class="dot"></span><span id="now">Calm</span></span>
+  <span class="weather"><span class="dot"></span><span id="now">Drizzle</span></span>
   <nav aria-label="Links"><a href="https://github.com/dreemi">GitHub</a><a href="mailto:theblakekruse@gmail.com">Email</a></nav>
 </header>
 
@@ -281,7 +281,7 @@ h1 { font: 700 38px/1.05 var(--display); color: #fff; }
 </main>
 
 <div class="dock" role="group" aria-label="Weather">
-  <button data-at="0" aria-pressed="true"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.5 9.500l2 1.700M19.5 9.500l-2 1.7"/></svg>Calm</button>
+  <button data-at="0" aria-pressed="true"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5a4 4 0 0 1 7.4-1M3.5 6l1.4.9M7 1.500l.7 1.400M8 17a3.8 3.8 0 0 1-.3-7.6 5.3 5.3 0 0 1 10.1.6A3.5 3.5 0 0 1 17.5 17zM10 20.500v.5M14.5 20.500v.5"/></svg>Drizzle</button>
   <button data-at="1" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1-.3-8 5.6 5.6 0 0 1 10.7.6A3.8 3.8 0 0 1 17.5 14zM8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/></svg>Rain</button>
   <button data-at="2" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 15H7a4 4 0 0 1-.3-8 5.6 5.6 0 0 1 10.7.6A3.7 3.7 0 0 1 17 15M13 11l-3 5h4l-2.5 5"/></svg>Storm</button>
   <i></i>
@@ -313,8 +313,8 @@ for (const row of $$('.thumbs')) {
   all.forEach((b, i) => { b.setAttribute('aria-pressed', !i); b.onclick = () => { big.src = b.firstElementChild.src; big.alt = b.dataset.alt; all.forEach(o => o.setAttribute('aria-pressed', o === b)); }; });
 }
 
-// ---------- weather: 0 calm, 1 rain, 2 storm. Scrolling sets it until someone picks one from the dock.
-const sky = $('#sky'), stills = [$('#sky img')], WORDS = ['Calm', 'Rain', 'Storm'];
+// ---------- weather: 0 drizzle, 1 rain, 2 storm. Scrolling sets it until someone picks one from the dock.
+const sky = $('#sky'), stills = [$('#sky img')], WORDS = ['Drizzle', 'Rain', 'Storm'];
 let at = 0, picked = null, frame = null, live = false, mph = null, wantIn = false;
 const send = m => frame?.contentWindow?.postMessage(m, '*');
 const still = i => {                                      // the pictures, for phones and slower computers
