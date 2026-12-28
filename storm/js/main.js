@@ -20,7 +20,9 @@ async function boot(kept) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 
   // ---- load, with honest progress
-  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', brick_c: 'jpg', brick_n: 'jpg', planks_c: 'jpg', planks_n: 'jpg', leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Lantern_01', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01'];
+  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', blade: 'jpg', bark_c: 'jpg', ...Object.fromEntries(['brick', 'plaster', 'floor', 'ceil', 'conc', 'slate', 'metal', 'wood', 'door'].flatMap(n => [[n + '_c', 'jpg'], [n + '_n', 'jpg']])), leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01',
+    'wooden_candlestick', 'wooden_table_02', 'painted_wooden_chair_02', 'vintage_spacecraft_instrument', 'binder_notebook', 'seadogs_compass', 'vintage_suitcase', 'rubber_boots', 'power_box_01', 'hanging_industrial_lamp', 'industrial_wall_lamp', 'vintage_day_bed',
+    'WoodenTable_03', 'book_encyclopedia_set_01', 'standing_chalkboard_01', 'painted_wooden_table', 'hanging_picture_frame_02', 'vintage_grandfather_clock_01', 'wooden_crate_01', 'modular_electricity_poles', 'tree_a', 'tree_b', 'tree_c'];
   let done = 0; const total = Object.keys(TEX).length + GLB.length, tick = v => { $('bar').style.width = ++done / total * 100 + '%'; return v; };
   const tex = {}, glb = {}, tl = new THREE.TextureLoader(), gl = new GLTFLoader();
   await Promise.all([
@@ -55,7 +57,7 @@ async function boot(kept) {
     const nx = me.x + me.vx * dt, nz = me.z + me.vz * dt, rx = me.x - TOWER.x, rz = me.z - TOWER.z, rr = Math.hypot(rx, rz) || 1, td = (me.vx * -rz + me.vz * rx) / rr * dt, k2 = rr / Math.hypot(rx - rz / rr * td, rz + rx / rr * td);
     for (const [x, z] of [[nx, nz], ...(rr < 7 ? [[TOWER.x + (rx - rz / rr * td) * k2, TOWER.z + (rz + rx / rr * td) * k2]] : []), [nx, me.z], [me.x, nz]]) { const h = floorAt(x, z, me.fl); if (h !== null) { me.x = x; me.z = z; me.fl = h; break; } }
     me.y += (me.fl - me.y) * (1 - Math.exp(-dt * 14));
-    if (me.fl < 1) for (const [x0, z0, x1, z1] of world.solids) { const r = .32, a = x0 - r, b = z0 - r, c = x1 + r, d = z1 + r; if (me.x > a && me.x < c && me.z > b && me.z < d) { const m = [me.x - a, c - me.x, me.z - b, d - me.z], i = m.indexOf(Math.min(...m)); if (i === 0) me.x = a; else if (i === 1) me.x = c; else if (i === 2) me.z = b; else me.z = d; } }
+    for (const [x0, z0, x1, z1, up] of world.solids) { if (up ? me.fl < 6 : me.fl > 1) continue; const r = .32, a = x0 - r, b = z0 - r, c = x1 + r, d = z1 + r; if (me.x > a && me.x < c && me.z > b && me.z < d) { const m = [me.x - a, c - me.x, me.z - b, d - me.z], i = m.indexOf(Math.min(...m)); if (i === 0) me.x = a; else if (i === 1) me.x = c; else if (i === 2) me.z = b; else me.z = d; } }
     me.x = Math.max(-48, Math.min(48, me.x)); me.z = Math.max(-26, Math.min(ROAD + 16, me.z)); me.bob += Math.hypot(me.vx, me.vz) * dt;
   };
 
@@ -75,7 +77,7 @@ async function boot(kept) {
     camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); camera.updateMatrixWorld();
     const ind = indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
-    const eyes = ind && me.fl < 5.5 ? 2.5 : ind ? 1.15 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
+    const eyes = ind && me.fl < 5.5 ? 3.5 : ind ? 2.1 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
     rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);

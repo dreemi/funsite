@@ -41,7 +41,7 @@ void main(){
   const blur = M({ ...U, tV: t(), uPx: { value: new THREE.Vector2() } }, `uniform sampler2D tV; uniform vec2 uPx; ${DEPTH_GLSL}
 void main(){ float d=sceneDist(vUv), w=0.; vec4 s=vec4(0.); for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 u=vUv+vec2(x,y)*uPx; float k=exp(-abs(sceneDist(u)-d)/(d*.08+.05)); s+=texture2D(tV,u)*k; w+=k; } gl_FragColor=s/w; }`);
   const comp = M({ ...U, tA: t(), tV: t(), uPx: { value: new THREE.Vector2() } }, `uniform sampler2D tA,tV; uniform vec2 uPx; ${DEPTH_GLSL}
-void main(){ float d=sceneDist(vUv), w=1e-4; vec4 v=texture2D(tV,vUv)*1e-4; for(int i=0;i<4;i++){ vec2 u=vUv+(vec2(i&1,i>>1)-.5)*uPx; float k=exp(-abs(sceneDist(u)-d)/(d*.05+.03)); v+=texture2D(tV,u)*k; w+=k; } v/=w; gl_FragColor=vec4(min(texture2D(tA,vUv).rgb,vec3(30.))*v.a+v.rgb,1.); }`);
+void main(){ float d=sceneDist(vUv), w=1e-4; vec4 v=texture2D(tV,vUv)*1e-4; for(int i=0;i<4;i++){ vec2 u=vUv+(vec2(i&1,i>>1)-.5)*uPx; float k=exp(-abs(sceneDist(u)-d)/(d*.05+.03)); v+=texture2D(tV,u)*k; w+=k; } v/=w; vec3 a=texture2D(tA,vUv).rgb; if(!(a.r+a.g+a.b<1e4)) a=vec3(0.); gl_FragColor=vec4(min(a,vec3(30.))*v.a+v.rgb,1.); }`);
   const down = M({ tA: t(), uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 } }, `uniform sampler2D tA; uniform vec2 uPx; uniform float uFirst; vec3 s(vec2 o){ vec3 c=texture2D(tA,vUv+o*uPx).rgb; if(uFirst>.5) c/=1.+max(c.r,max(c.g,c.b))*.12; return c; }
 void main(){ gl_FragColor=vec4(s(vec2(0.))*.25+(s(vec2(1.,1.))+s(vec2(-1.,1.))+s(vec2(1.,-1.))+s(vec2(-1.,-1.)))*.125+(s(vec2(2.,0.))+s(vec2(-2.,0.))+s(vec2(0.,2.))+s(vec2(0.,-2.)))*.0625,1.); }`);
   const up = M({ tA: t(), tB: t(), uPx: { value: new THREE.Vector2() } }, `uniform sampler2D tA,tB; uniform vec2 uPx; void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) c+=texture2D(tB,vUv+vec2(x,y)*uPx).rgb*(x==0?2.:1.)*(y==0?2.:1.)/16.; gl_FragColor=vec4(mix(texture2D(tA,vUv).rgb,c,.62),1.); }`);
@@ -68,7 +68,7 @@ void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; v
       for (const v of [e, f, u]) v.y *= -1; mc.position.copy(e); mc.up.copy(u); mc.lookAt(e.clone().add(f)); mc.updateMatrixWorld(); mc.projectionMatrix.copy(camera.projectionMatrix); mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
       refl.matrix.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
       const fog = world.scene.fog; fog.color.setRGB(...U.uHor.value.toArray().map(v => v * .5)); fog.density = .010 + .006 * W.live.rain * W.live.mist;
-      const near = Math.hypot(camera.position.x + 4, camera.position.z + 6) < 17; world.props.forEach(o => o.visible = false); ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; world.props.forEach(o => o.visible = near);        // furniture is only drawn when you could see it
+      const near = Math.hypot(camera.position.x + 4, camera.position.z + 6) < 17; world.props.concat(world.far).forEach(o => o.visible = false); ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; world.far.forEach(o => o.visible = true); world.props.forEach(o => o.visible = near);        // furniture is only drawn when you could see it
       fog.density = 0;
       renderer.setRenderTarget(A); renderer.render(world.scene, camera);
       renderer.autoClear = false;
