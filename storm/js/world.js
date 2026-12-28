@@ -1,4 +1,4 @@
-// The place: a two-lane highway fuel stop with a canopy, a shop, wires, a field and trees.
+// The place around the station: your car, the drive, instruments, wires, a field and trees.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
