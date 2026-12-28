@@ -86,7 +86,7 @@ async function boot(kept) {
     camera.updateMatrixWorld();
     const ind = menu < .3 && indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
-    W.inCab = ind && me.fl > 6; W.inHall = ind && me.fl < 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
+    W.inCab = ind && me.fl > 6; W.inHall = ind && me.fl < 6; const eyes = W.surge > .1 ? .62 : ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * (W.surge > .1 ? 3.5 : 1.1)));      // your eyes adjust to the dark rooms, slowly
     if (menu > 0) {
       const sp = calm ? 9 : 1 / 7; menu = menuTo > menu ? Math.min(1, menu + dt * sp * 1.8) : Math.max(0, menu - dt * sp); const e = menu * menu * menu * (menu * (menu * 6 - 15) + 10), dr = calm ? 0 : 1;
       shot.v.copy(shot.p); shot.v.x += dr * .55 * Math.sin(t * .061); shot.v.y += dr * .10 * Math.sin(t * .13); shot.v.z += dr * .4 * Math.sin(t * .047 + 1); shot.m.lookAt(shot.v, shot.at, camera.up); shot.q.setFromRotationMatrix(shot.m);
@@ -99,7 +99,7 @@ async function boot(kept) {
     sound.update(W, g, cover, inside, me.yaw, document.hidden);
     if (draw) { renderer.info.reset(); post.render(world, ground, rain.scene, camera); }
   };
-  W.onBolt = b => { sound.thunder(b, me.yaw); bolt.strike(camera.position, b); if (b.dist < 700) rumble.push([W.time + b.dist / 343, Math.min(1, 220 / b.dist)]); };
+  W.onBolt = b => { sound.thunder(b, me.yaw); bolt.strike(camera.position, b); if (b.dist < 700) rumble.push([W.time + b.dist / 343, b.rod ? 1.7 : Math.min(1, 220 / b.dist)]); };
   let prev = 0, ui = 0;
   const loop = now => {
     const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
@@ -137,7 +137,7 @@ async function boot(kept) {
   view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
   addEventListener('keydown', e => { if (!entered && e.code === 'Enter' && document.activeElement === body) return begin(); if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+    if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyK' && !calm) W.strike(me, true, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 }
 const start = d => boot(d || {}).catch(e => { console.error(e); fail('The storm could not load. Reload the page to try again.'); });

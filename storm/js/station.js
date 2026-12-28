@@ -2,7 +2,7 @@
 // a gallery outside, and a low office wing with a porch. The building is modelled here and surfaced with
 // scanned textures; everything in it is a scanned model from Poly Haven.
 import * as THREE from 'three';
-import { GUST_GLSL, LIGHT_GLSL, DEPTH_GLSL, TOWER as T, WING, PORCH } from './weather.js';
+import { GUST_GLSL, LIGHT_GLSL, DEPTH_GLSL, SHELTER_GLSL, TOWER as T, WING, PORCH } from './weather.js';
 
 const PI = Math.PI, K = Math.tan(PI / 8), COS = Math.cos(PI / 8), V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const STAIR = { a0: .55, sweep: 3.9, r0: 2.05, r1: 3.25, hole: 1.35 };
@@ -54,6 +54,7 @@ export function buildStation(W, tex, glb, kit) {
   const slab = (shape, h, y, mat) => put(new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).rotateX(-PI / 2), mat, T.x, y, T.z);
   const ring = (o, i, h, y, mat) => { const s = oct(new THREE.Shape(), o); s.holes.push(oct(new THREE.Path(), i)); slab(s, h, y, mat); };
   const glassPanes = [];                                                                // [4 corners], for the pane and the water on it
+  const doors = [];                                                                     // open doorways, no glass
   const pane = (a, b, c, d) => glassPanes.push([a, b, c, d]);
 
   // ---- tower walls, with real openings
@@ -69,7 +70,7 @@ export function buildStation(W, tex, glb, kit) {
       if (!door) { place(B(ww + .2, .10, .16), stone, u, y - .05, .02); place(B(ww + .24, .16, .1), stone, u, y + h + .08, .005);
         pane(q(u - ww / 2, y), q(u + ww / 2, y), q(u + ww / 2, y + h), q(u - ww / 2, y + h));
         for (const e of [-ww / 2, 0, ww / 2]) place(B(.045, h, .06), trim, u + e, y + h / 2, -.15); for (let i = 0; i <= 3; i++) place(B(ww, .04, .06), trim, u, y + h * i / 3, -.15); }
-      else { for (const e of [-ww / 2 - .06, ww / 2 + .06]) place(B(.14, h + .1, .36), stone, u + e, (h + .1) / 2, -.1); place(B(ww + .26, .2, .36), stone, u, h + .1, -.1); base(x, u - ww / 2 - .1); x = u + ww / 2 + .1; }
+      else { doors.push([q(u - ww / 2, y), q(u + ww / 2, y), q(u + ww / 2, y + h), q(u - ww / 2, y + h)]); for (const e of [-ww / 2 - .06, ww / 2 + .06]) place(B(.14, h + .1, .36), stone, u + e, (h + .1) / 2, -.1); place(B(ww + .26, .2, .36), stone, u, h + .1, -.1); base(x, u - ww / 2 - .1); x = u + ww / 2 + .1; }
     }
     base(x, w);
   };
@@ -92,13 +93,16 @@ export function buildStation(W, tex, glb, kit) {
     for (const [c, len] of door ? [[-.68, .64], [.68, .64]] : [[0, 2]]) { face(B(w * len / 2, S0 - T.deck, .1), trim, f, c * T.r * K, (S0 + T.deck) / 2, T.r - .05); face(B(w * len / 2 * .97, S0 - T.deck, .05), iWood, f, c * T.r * K * .97, (S0 + T.deck) / 2, T.r - .13); face(B(w * len / 2, .07, .26), iWood, f, c * T.r * K * .98, S0, T.r - .1); }
     ks.forEach((k, i) => { beam(at(f, k, door && (i === 1 || i === 2) ? -.34 : 0), at(f, k, 1), i % 3 ? .05 : .11, trim, .10); });
     beam(at(f, -1, 1), at(f, 1, 1), .12, trim); if (!door) beam(at(f, -1, 0), at(f, 1, 0), .07, trim); else { beam(at(f, -.36, .6), at(f, .36, .6), .07, trim); beam(at(f, -1, 0), at(f, -.36, 0), .07, trim); beam(at(f, .36, 0), at(f, 1, 0), .07, trim); }
-    for (let i = 0; i < 3; i++) { const lo = door && i === 1 ? .6 : 0; pane(at(f, ks[i], lo), at(f, ks[i + 1], lo), at(f, ks[i + 1], 1), at(f, ks[i], 1)); }
+    for (let i = 0; i < 3; i++) { const lo = door && i === 1 ? .6 : 0; if (lo) doors.push([at(f, ks[1], -.34), at(f, ks[2], -.34), at(f, ks[2], .6), at(f, ks[1], .6)]); pane(at(f, ks[i], lo), at(f, ks[i + 1], lo), at(f, ks[i + 1], 1), at(f, ks[i], 1)); }
     // gallery rail
     for (let i = 0; i < 4; i++) { const u = (i / 4 * 2 - 1), a = f * PI / 4, ap = T.deckR - .1, p = V(T.x + ap * Math.sin(a) + u * ap * K * Math.cos(a), T.deck, T.z + ap * Math.cos(a) - u * ap * K * Math.sin(a)); beam(p, p.clone().setY(T.deck + 1.05), .035, trim); }
     for (const h of [.35, .7, 1.05]) { const a = f * PI / 4, ap = T.deckR - .1, p = s => V(T.x + ap * Math.sin(a) + s * ap * K * Math.cos(a), T.deck + h, T.z + ap * Math.cos(a) - s * ap * K * Math.sin(a)); beam(p(-1), p(1), h > 1 ? .055 : .025, trim); }
   }
   lathe([[4.42, 10.14], [T.roofR - .02, 10.26]], soffit); lathe([[T.roofR - .06, 10.24], [T.roofR + .04, 10.24], [T.roofR + .04, 10.52]], trim); lathe([[T.roofR + .02, 10.52], [.02, 12.2]], roofM);
   lathe([[4.46, 10.13], [.02, 10.17]], iCeil);
+  // the lightning rod: a tapered steel point on the roof, with its earth cable running down the slates and the wall
+  put(new THREE.CylinderGeometry(.022, .055, 2.5, 10), iSteel, T.x, 13.35, T.z); put(new THREE.CylinderGeometry(.10, .16, .16, 12), trim, T.x, 12.16, T.z); put(new THREE.SphereGeometry(.10, 16, 12), iSteel, T.x, 13.5, T.z);
+  { const a = PI / 8 * 7, q = (r, y) => V(T.x + r * Math.sin(a), y, T.z + r * Math.cos(a)), run = [q(.10, 12.22), q(3.0, 11.42), q(T.roofR / COS + .06, 10.56), q(T.roofR / COS + .06, 10.2), q(4.75, 10.06), q(T.r / COS + .10, 6.2), q(T.r / COS + .10, 0)]; for (let i = 1; i < run.length; i++) beam(run[i - 1], run[i], .028, iSteel); }
   // deck with the stairwell cut out of it
   const S = STAIR, aE = S.a0 + S.sweep, dk = oct(new THREE.Shape(), T.r - .05), hole = new THREE.Path(), hp = (a, r) => [r * Math.sin(a), -r * Math.cos(a)];
   for (let i = 0; i <= 12; i++) hole[i ? 'lineTo' : 'moveTo'](...hp(aE - S.hole + S.hole * i / 12, S.r1 + .05)); for (let i = 12; i >= 0; i--) hole.lineTo(...hp(aE - S.hole + S.hole * i / 12, S.r0 - .02)); hole.closePath(); dk.holes.push(hole);
@@ -191,6 +195,11 @@ void main(){ if(sceneDist(gl_FragCoord.xy/uRes)<vZ-.05||vZ>14.) discard; float w
     float tr=smoothstep(.05,.09,fy)*smoothstep(.05+.5*q.y+.15,.08,fy); float t=smoothstep(r*.55,r*.2,abs(x))*tr; n=mix(n,vec2(x/r,.25),t*.7); a=max(a,t*.55); }
   if(a<.02) discard; float near=smoothstep(8.,2.2,vZ); vec3 sky=mix(uAmb,uZen,.2), c=mix(sky*1.25,sky*.16,smoothstep(-.75,.55,n.y)); c+=sky*1.6*smoothstep(.35,.0,length(n-vec2(-.3,-.45)));
   a*=near*.85; gl_FragColor=vec4(c*a,a); }` })); water.frustumCulled = false; water.renderOrder = 50;
+  // every window and doorway, blinding white from outside after a direct hit
+  const bv = []; for (const [a, b, c, d] of [...glassPanes, ...doors]) bv.push(a, b, c, a, c, d);
+  const blaze = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(bv), new THREE.ShaderMaterial({ uniforms: W.U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'varying vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader: `precision highp float; varying vec3 vW; uniform float uSurge; ${GUST_GLSL}${SHELTER_GLSL} void main(){ if(indoors(cameraPosition)) discard; float n=texture2D(tNoise,vec2(uTime*.7,vW.y*.02)).b; gl_FragColor=vec4(vec3(.86,.94,1.)*uSurge*(17.+8.*n),0.); }` })); blaze.frustumCulled = false; blaze.renderOrder = 6; blaze.visible = false; scene.add(blaze);
   // The candle and its table, properly mirrored in the panes: each pixel of glass follows its reflected ray back into the room
   const shine = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: { ...W.U, uF: { value: new THREE.Vector3(cx, top + .012, cz) }, uTab: { value: new THREE.Vector4(T.x, tz, .57, .35) }, uTy: { value: new THREE.Vector2(ty, T.deck) }, tWood: { value: tex.wood_c }, tFloor: { value: tex.floor_c } },
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -212,5 +221,5 @@ void main(){ vec3 C=cameraPosition-vec3(${T.x.toFixed(1)},0.,${T.z.toFixed(1)});
   // old glass is never quite flat, and has two faces, so the image wavers and doubles
   vec2 g=vec2(dot(vW.xz,normalize(vec2(-N.z,N.x))),vW.y); vec2 wv=(texture2D(tNoise,g*.33).rg-.5)*.012+(texture2D(tNoise,g*1.3+.4).rg-.5)*.0022; vec3 T1=normalize(cross(N,vec3(0.,1.,0.))); vec3 Nw=normalize(N+T1*wv.x+vec3(0.,wv.y,0.));
   vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; gl_FragColor=vec4(min(c*F*1.5,vec3(60.)),0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
-  return { water, shine, props, candle: new THREE.Vector3(cx, top + .02, cz), candleB: new THREE.Vector3(hx, topB + .02, hz) };
+  return { water, shine, blaze, props, candle: new THREE.Vector3(cx, top + .02, cz), candleB: new THREE.Vector3(hx, topB + .02, hz) };
 }

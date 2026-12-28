@@ -1,7 +1,7 @@
 // The lightning you can see. Each strike grows a fresh forked channel from cloud to ground:
 // a jagged main stroke, branches off it, and smaller branches off those, drawn as camera-facing ribbons.
 import * as THREE from 'three';
-import { DEPTH_GLSL } from './weather.js';
+import { DEPTH_GLSL, TOWER } from './weather.js';
 
 const MAX = 4200;
 export function makeBolt(W) {
@@ -37,9 +37,11 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float air=max(texture2D(tFog,uv).a,0.
     mesh: m, uniforms: u,
     strike(cam, s) {
       if (s.sheet) { m.visible = false; return; }
-      n = 0; ws = Math.max(1, s.height / 900); const rd = Math.min(s.dist, 620), k = rd / s.dist, H = s.height, c = Math.cos(s.angle), q = Math.sin(s.angle);
+      n = 0; ws = s.rod ? .2 : Math.max(1, s.height / 900); const rd = Math.min(s.dist, 620), k = rd / s.dist, H = s.height, c = Math.cos(s.angle), q = Math.sin(s.angle);
       base.set(cam.x + c * rd, (1 - k) * 1.6, cam.z + q * rd);
+      if (s.rod) base.set(TOWER.x, 14.6, TOWER.z);
       const lean = (R() - .5) * .7, foot = v(), top = v().set(-q * H * lean, H, c * H * lean).addScaledVector(v().set(c, 0, q), (R() - .3) * H * .3), p = jag(top, foot, s.dist < 900 ? 8 : 7, .36);
+      if (s.rod) { const e = p.splice(-46), f = [e[0]]; for (let i = 1; i < e.length; i++) f.push(...jag(e[i - 1], e[i], 3, .5).slice(1)); p.push(...f); line([v(), v().set(.03, -.8, .02), v().set(-.02, -1.6, 0), v().set(0, -2.5, 0)], .4, 1, 1, 1); }      // you are close enough to see every kink
       line(p, .55, 1, 0, 1); if (R() < .5) line(jag(top, p[p.length * .4 | 0].clone(), 5, .4), .2, .55, 0, .4);
       for (let i = 0, c2 = 11 + (R() * 9 | 0); i < c2; i++) { const t = .06 + R() * .74, a = R() * 6.283; branch(p[p.length * t | 0], v().set(Math.cos(a), 0, Math.sin(a)), H * (.10 + R() * .26) * (1.1 - t * .5), .15, .42, t, 0); }
       for (let i = 0; i < n; i++) for (const L of [A, B]) { L[i * 3] = L[i * 3] * k + base.x; L[i * 3 + 1] = L[i * 3 + 1] * k + base.y; L[i * 3 + 2] = L[i * 3 + 2] * k + base.z; }
@@ -47,7 +49,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float air=max(texture2D(tFog,uv).a,0.
     },
     update(dt, pix, fog) {
       if (!m.visible) return; u.uAge.value += dt; u.uPix.value = pix; u.tFog.value = fog;
-      const a = u.uAge.value; u.uI.value = (W.calmFlash ? .25 * Math.exp(-a * 3) : Math.max(W.flashShape, .16 * Math.exp(-a * 3.2))); if (a > 1.8) m.visible = false;
+      const a = u.uAge.value; u.uI.value = (W.calmFlash ? .25 * Math.exp(-a * 3) : Math.max(W.flashShape, .16 * Math.exp(-a * 3.2))); if (W.surge > .2) u.uI.value = Math.max(u.uI.value, W.surge * .5 * Math.exp(-a * 1.5)); if (a > 1.8) m.visible = false;
     }
   };
 }

@@ -125,7 +125,7 @@ void main(){ float L=60.; vec2 q=(fract(aS.xy+uO*(.75+.0*aS.z))-.5)*L+cameraPosi
   float air=step(.4,aS.w)*(.25+1.7*aS.z*aS.z)*smoothstep(.35,1.,g); float hop=abs(sin(t*.31))*air;
   vec3 a=normalize(vec3(sin(t*.7),cos(t*.9)*air,cos(t*.6))), b=normalize(cross(a,vec3(.3,1.,sin(t)*air+.01)));
   vec3 p=vec3(q.x,.02+hop,q.y)+(a*position.x+b*(position.y*2.-1.))*(.035+.03*aS.z); p.xz+=vec2(sin(t*.23),cos(t*.19))*.4;
-  vU=vec2(position.x*.5+.5,position.y); vec3 l; vC=mix(uAmb,uZen,.5); for(int i=0;i<LAMPS;i++) vC+=lampE(i,p,l)*.6;
+  vU=vec2(position.x*.5+.5,position.y); vec3 l; vC=mix(uAmb,uZen,.5); for(int i=0;i<LAMPS;i++) vC+=lampE(i,p,l)*.6; if(uSurge>0.) vC+=surgeE(p,vec3(0.));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `precision highp float; varying vec2 vU; varying vec3 vC; uniform sampler2D map; void main(){ vec4 t=texture2D(map,vU); if(t.a<.5) discard; gl_FragColor=vec4(t.rgb*vC*.7,1.); }` }));
   m.frustumCulled = false;

@@ -40,6 +40,10 @@ void main(){
     float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3))*mix(1.,.30,(1.-uClear)*smoothstep(10.,100.,t))+uClear*uBoltC*(.035+.30*pow(max(dot(rd,uSun),0.),10.))+bg*smoothstep(8.,70.,t), l;
     for(int m=0;m<LAMPS;m++){ vec3 e=lampE(m,p,l); float f=max(dot(rd,l),0.); L+=e*(.16+.55*f*f*f*f); }
     S+=T*a*L; T*=1.-a; t0=t1; }
+  // light pouring out of the windows, caught by the rain: only while the tower burns
+  if(uSurge>0.){ vec3 o=cameraPosition-vec3(0.,5.,-6.); float b=dot(o,rd), q=b*b-dot(o,o)+2500.; if(q>0.){ q=sqrt(q); float a0=max(-b-q,.3), a1=min(-b+q,far); if(a1>a0){ float ds=(a1-a0)/44.; vec3 s=vec3(0.);
+    for(float i=0.;i<44.;i++){ float t=a0+(i+j)*ds; vec3 p=cameraPosition+rd*t; if(indoors(p)) continue; vec2 w=windUV(p.xz); float n=textureLod(tNoise,vec2((w.x-uAdv*1.1-p.y*.7)/17.,(w.y+p.y)/8.),0.).b; s+=surgeE(p,vec3(0.))*(.25+1.6*n*n)*exp(-t*.018)*smoothstep(2500.,300.,dot(p-vec3(0.,5.,-6.),p-vec3(0.,5.,-6.))); }
+    S+=s*ds*(.008+.021*uRain*uMist); } } }
   gl_FragColor=vec4(S,T); }`);
   // contact shading: how boxed-in is each pixel by what is right next to it?
   const ao = M({ ...U, uTan: { value: new THREE.Vector2() } }, `uniform vec2 uTan; ${DEPTH_GLSL}

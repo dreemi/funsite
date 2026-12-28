@@ -11,7 +11,9 @@ export const PORCH = { x0: -13.8, x1: 2.4, z0: -9.9, z1: .6, h: 2.85 };
 export const ROAD = 48;
 const F = v => v.toFixed(3);
 export const LAMPS = 1;
+export const SURGE = { a: [0, 9.15, -6], b: [-.7, 2.5, -5.2], far: 70, power: 330 };       // the lights that burn in the tower after a direct hit
 
+const ROD_ODDS = 1 / 50;                               // how often a strike finds the lightning rod on the tower
 const N = 256;
 function noiseMap() {
   let s = 1234567;
@@ -63,6 +65,17 @@ export const LIGHT_GLSL = /* glsl */`
 uniform vec3 uAmb, uZen;           // light from the horizon and from overhead (lightning included)
 uniform vec3 uLampP[LAMPS], uLampC[LAMPS];
 uniform vec4 uLampD[LAMPS];        // direction it points, and the cosine where it cuts off
+// When lightning hits the rod, two blinding lights burn inside the tower. Their shadow maps are the real walls and
+// windows, so the light only gets out where there is glass or an open door.
+uniform float uSurge; uniform vec3 uSgA, uSgB, uSgC; uniform sampler2D tSgA, tSgB;
+vec2 sgUV(vec3 v){ vec3 a=abs(v); float k=1./max(a.x,max(a.y,a.z)); a*=k; v*=k*(1.-2./1024.); vec2 q=v.xy; float e=1.-1.5/1024.;
+  if(a.z>=e){ if(v.z>0.) q.x=4.-v.x; } else if(a.x>=e){ float s=sign(v.x); q.x=v.z*s+2.*s; } else { float s=sign(v.y); q=vec2(v.x+2.*s+2.,v.z*s-2.); } return vec2(.125,.25)*q+vec2(.375,.75); }
+float sgSee(sampler2D m, vec3 v){ float d=length(v); return d>${SURGE.far}.?0.:step((d-.04)/(${SURGE.far}.-.04)-.0012,dot(textureLod(m,sgUV(v/d),0.),vec4(255./256.,255./65536.,255./16777216.,1./16777216.))); }
+// light arriving at p on a surface facing n; pass n=vec3(0.) for something that catches it from every side
+vec3 surgeE(vec3 p, vec3 n){ vec3 a=p-uSgA, b=p-uSgB; float A=dot(a,a), B=dot(b,b); bool any3=dot(n,n)<.5;
+  float s=sgSee(tSgA,a)*(any3?.5:max(dot(n,-a)/sqrt(A),0.))/(A+.5)+sgSee(tSgB,b)*(any3?.5:max(dot(n,-b)/sqrt(B),0.))/(B+.5);
+  if(p.z>-3.){ vec3 l=vec3(clamp(p.x,-12.4,-6.),1.65,-3.)-p; float d=dot(l,l); s+=.30*(any3?.5:max(dot(n,l)/sqrt(d),0.))*(-l.z/sqrt(d))/(d+1.2); }      // the office windows
+  return uSgC*s; }
 vec3 lampE(int i, vec3 p, out vec3 l){
   vec3 v = uLampP[i]-p; float d2 = dot(v,v); l = v/sqrt(d2);
   return uLampC[i]/(d2+.35)*smoothstep(uLampD[i].w, uLampD[i].w+.35, dot(-l,uLampD[i].xyz));
@@ -71,6 +84,7 @@ vec3 lampE(int i, vec3 p, out vec3 l){
 vec3 dropLight(vec3 p, vec3 ray){
   vec3 c = mix(uAmb,uZen,.35), l;
   for(int i=0;i<LAMPS;i++){ vec3 e = lampE(i,p,l); float k = max(dot(ray,l),0.); c += e*(.22+1.6*k*k*k*k*k*k); }
+  if(uSurge>0.) c += surgeE(p,vec3(0.))*1.3;
   return c;
 }
 `;
@@ -111,11 +125,12 @@ export class Weather {
       tNoise: u(t), uDir: u(new THREE.Vector2(1, 0)), uAdv: u(0), uTime: u(0), uWind: u(13), uGust: u(1), uRain: u(1), uMist: u(1),
       uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1), uClear: u(0), uWet: u(1), uSun: u(new THREE.Vector3(...EVENING.dir).normalize()),
       uLampP: u(arr(v3)), uLampC: u(arr(v3)), uLampD: u(arr(() => new THREE.Vector4(0, -1, 0, -1))),
+      uSurge: u(0), uSgA: u(new THREE.Vector3(...SURGE.a)), uSgB: u(new THREE.Vector3(...SURGE.b)), uSgC: u(v3()), tSgA: u(null), tSgB: u(null),
       tDepth: u(null), uRes: u(new THREE.Vector2()), uNear: u(.08), uFar: u(900)
     };
     this.lampBase = arr(() => [0, 0, 0]);
     this.time = 0; this.exposure = 1; this.lampK = 1; this.nextFront = 9;
-    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.flick = 1; this.rate = 1.6;
+    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.flick = 1; this.rate = 1.6; this.surgeT = 99; this.surge = 0;
   }
   tex(ch, u, v) {
     u = (u - Math.floor(u)) * N - .5; v = (v - Math.floor(v)) * N - .5;
@@ -135,17 +150,18 @@ export class Weather {
     this.U.uFront.value = cam.x * d.x + cam.z * d.y - lead; this.U.uFrontAmp.value = amp; this.frontAge = 0;
     this.nextFront = 24 + Math.random() * 22;
   }
-  strike(cam, near) {
+  strike(cam, near, rod = !near && Math.random() < ROD_ODDS) {
     this.struck = true; const R = Math.random, r = R();
+    if (rod) this.surgeT = 0;
     // some right on top of you, some a mile off, most rolling around the horizon
-    const dist = near ? 190 + R() * 330 : r < .22 ? 130 + R() * 370 : r < .58 ? 500 + R() * 1100 : 1600 + R() * 3000;
+    const dx = TOWER.x - cam.x, dz = TOWER.z - cam.z, dist = rod ? Math.max(9, Math.hypot(dx, dz)) : near ? 190 + R() * 330 : r < .22 ? 130 + R() * 370 : r < .58 ? 500 + R() * 1100 : 1600 + R() * 3000;
     // more often than not, somewhere you are already looking
-    const look = Math.atan2(-Math.cos(cam.yaw || 0), -Math.sin(cam.yaw || 0)), angle = near || R() < .62 ? look + (R() - .5) * 1.0 : R() * 6.283;
-    const s = Math.min(1, Math.pow(420 / dist, .65)), sheet = !near && dist > 1600 && R() < .4;
+    const look = Math.atan2(-Math.cos(cam.yaw || 0), -Math.sin(cam.yaw || 0)), angle = rod ? Math.atan2(dz, dx) : near || R() < .62 ? look + (R() - .5) * 1.0 : R() * 6.283;
+    const s = Math.min(1, Math.pow(420 / dist, .65)), sheet = !near && !rod && dist > 1600 && R() < .4;
     this.U.uFlashDir.value.set(Math.cos(angle), .18, Math.sin(angle)).normalize(); this.U.uBoltH.value.set(Math.cos(angle), Math.min(260, Math.max(26, dist / 4)), Math.sin(angle)); this.peak = s;
     let t = 0; this.pulses = []; for (let i = 0, n = 2 + (R() * 4 | 0); i < n; i++) { this.pulses.push([t, s * (i ? .45 + R() * .55 : 1)]); t += .05 + R() * .15; }
     const height = Math.max(720, dist * .46) * (.85 + R() * .35); this.U.uBoltT.value = height / dist;
-    this.onBolt?.({ dist, angle, strength: s, sheet, height });
+    this.onBolt?.({ dist, angle, strength: s, sheet, height, rod });
   }
   update(dt, cam) {
     const U = this.U, L = this.live, P = this.p, k = 1 - Math.exp(-dt * this.rate);
@@ -163,6 +179,9 @@ export class Weather {
     const q = this.time; this.flick = this.calmFlash ? 1 : .84 + .09 * Math.sin(q * 7.3) * Math.sin(q * 2.1) + .06 * Math.sin(q * 17.9 + 1) + .05 * Math.sin(q * 31 + 2);
     // lightning
     if (L.lightning > .02 && L.clear < .12 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
+    // a hit on the rod: the whole building burns white, stutters, and dies away
+    if (this.surgeT < 9) { const t = this.surgeT += dt, n = this.tex(2, t * .9, .37), hold = this.calmFlash ? .25 * Math.min(1, t) : .74 + .5 * (n - .3); this.surge = Math.min(1, t / .05) * hold * (t < 1.5 ? 1 : Math.exp(-(t - 1.5) * 1.75) * (.75 + .5 * n)); if (t > 6 || this.surge < .0015 && t > 1.5) { this.surge = 0; this.surgeT = 99; } }
+    U.uSurge.value = this.surge; U.uSgC.value.set(.84, .92, 1).multiplyScalar(this.surge * SURGE.power);
     let f = 0;
     this.pulses = this.pulses.filter(q => { q[0] -= dt; if (q[0] <= 0) f = Math.max(f, q[1]); return q[0] > 0; });
     this.flash = Math.max(this.flash * Math.exp(-dt * 11), f);

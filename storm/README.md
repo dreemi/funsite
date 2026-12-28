@@ -10,7 +10,7 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 | `js/weather.js` | The gust field, squalls, lightning, shared shader code |
 | `js/ground.js` | Wet asphalt, puddles, reflections, water blowing over the ground |
 | `js/rain.js` | Falling rain, splashes, spray, roof runoff, leaves |
-| `js/bolt.js` | The visible lightning: a new forked bolt for every strike |
+| `js/bolt.js` | The visible lightning: a new forked bolt for every strike. One in fifty finds the lightning rod on the tower, and the building burns white (`ROD_ODDS` in `weather.js`) |
 | `js/gi.js` | Traced light and wet surfaces for every material |
 | `js/station.js` | The tower, its rooms, stair and instruments, and where you can walk |
 | `js/world.js` | The car, trees, grass, utility line, sky |
@@ -21,4 +21,4 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 
 **If you move a wall, window or the candle:** the light in `assets/light_*.bin` is traced ahead of time, so it has to be traced again. `tools/bake.cpp` does that from a list of the building's triangles; the exact input is described at the top of the file.
 
-**Keys:** WASD walk, Shift run, G squall, L lightning, T tune, H hide, M menu.
+**Keys:** WASD walk, Shift run, G squall, L lightning, K direct hit on the tower, T tune, H hide, M menu.

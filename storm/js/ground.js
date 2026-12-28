@@ -80,13 +80,14 @@ void main(){
 float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   vec3 E=mix(uZen,uAmb,.35)*sky, S=vec3(0.), l;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
+  if(uSurge>0.) E+=surgeE(vW+vec3(0.,.05,0.),vec3(0.,1.,0.));
   E+=uCandle*candleE(vec3(p.x,.03,p.y),vec3(0.,1.,0.));
   if(uBoltC.x>.0004){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
   if(uFlash>.002){ vec3 q=reflect(-V,Nn); S+=uBoltG*pow(max(dot(normalize(q.xz),uBoltH.xz),0.),uBoltH.y*1.6)*smoothstep(0.,.06,q.y)*film*(.4+14.*pow(1.-max(Nn.y*V.y,0.),4.)); }   // the bolt, mirrored in the wet road
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks
-  vec3 glow=mix(uAmb,uZen,.4)*.9; for(int i=0;i<LAMPS;i++) glow+=lampE(i,vW+vec3(0.,.15,0.),l)*.30;
+  vec3 glow=mix(uAmb,uZen,.4)*.9; for(int i=0;i<LAMPS;i++) glow+=lampE(i,vW+vec3(0.,.15,0.),l)*.30; if(uSurge>0.) glow+=surgeE(vW+vec3(0.,.15,0.),vec3(0.))*.5;
   float ad=uAdv*1.25; vec2 ws1=vec2((q.x-ad)/15.,q.y/3.1), ws2=vec2((q.x-ad*1.12)/38.+.3,q.y/9.);
   ws1.y+=.12*texture2D(tNoise,vec2((q.x-ad*.7)/30.,q.y/22.)).g;
   float st=texture2D(tNoise,ws1).b*.55+texture2D(tNoise,ws2).b*.45;

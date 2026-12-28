@@ -16,14 +16,17 @@ export class Sound {
       s.connect(f).connect(p).connect(g).connect(n === 'roof' || n === 'howl' ? this.master : this.out); s.start(0, Math.random() * 15); this.n[n] = { s, g, f, p };
     }));
     this.on = true; this.bufs = {};
-    for (const n of new Set(Object.values(THUNDER).flat())) get(n).then(b => this.bufs[n] = b).catch(() => {});
+    for (const n of new Set([...Object.values(THUNDER).flat(), 'arc'])) get(n).then(b => this.bufs[n] = b).catch(() => {});
   }
-  thunder({ dist, angle }, yaw) {
+  thunder({ dist, angle, rod }, yaw) {
     if (!this.on) return; const c = this.ctx, side = Math.max(-.7, Math.min(.7, Math.cos(angle) * Math.cos(yaw) - Math.sin(angle) * Math.sin(yaw))), at = c.currentTime + dist / 343;      // light first, then sound
     const play = (kind, when, gain, cut, pan) => { const l = THUNDER[kind].filter(n => this.bufs[n] && n !== this.lastT); if (!l.length) return; const n = l[Math.random() * l.length | 0]; this.lastT = n;
       const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); s.buffer = this.bufs[n]; s.playbackRate.value = .88 + Math.random() * .18; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = gain; p.pan.value = pan;
       s.connect(f).connect(p).connect(g).connect(this.out); s.start(when); };
-    if (dist < 480) { play('near', at, 2.1 * Math.pow(200 / Math.max(dist, 140), .35), 17000, side * .45); play('far', at + 3.2 + Math.random() * 2, 1.0, 900, -side * .5); this.duck = [at, .55]; }
+    if (rod) {                                                          // it hit the building: the crack, the wiring screaming, then the sky falling in
+      play('near', at, 2.9, 18000, side * .3); play('near', at + .06, 1.8, 6000, -side * .3); play('mid', at + .9, 1.5, 5000, 0); play('far', at + 3.4, 1.3, 900, -side * .5); this.duck = [at, .4];
+      if (this.bufs.arc) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bufs.arc; g.gain.value = Math.min(1.1, 14 / (dist + 6)) + .12; s.connect(g).connect(this.master); s.start(at + .12); }
+    } else if (dist < 480) { play('near', at, 2.1 * Math.pow(200 / Math.max(dist, 140), .35), 17000, side * .45); play('far', at + 3.2 + Math.random() * 2, 1.0, 900, -side * .5); this.duck = [at, .55]; }
     else if (dist < 1600) { play('mid', at, 1.75, 5.2e6 / dist, side * .6); if (Math.random() < .6) play('far', at + 4 + Math.random() * 3, .8, 800, -side * .5); this.duck = [at, .72]; }
     else play('far', at, 1.35, 4.5e6 / dist, side * .7);
   }

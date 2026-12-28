@@ -54,7 +54,7 @@ export function giMaterial(m, W) {
  vWp=(instanceMatrix*vec4(vWp,1.)).xyz;
 #endif
  vWp=(modelMatrix*vec4(vWp,1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n' + GI_GLSL + TOP_GLSL + 'uniform sampler2D tNoise; uniform float uRain, uTime; uniform vec3 uAmb, uZen;\n')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n' + GI_GLSL + TOP_GLSL + 'uniform sampler2D tNoise; uniform float uRain, uTime, uSurge; uniform vec3 uAmb, uZen, uSgC;\n')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  vec3 gN=inverseTransformDirection(normal,viewMatrix), gF=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
  float gWet=underSky(vWp+gF*.10)*clamp(uRain*1.3,0.,1.)*mix(.55,1.,max(gF.y,0.));
@@ -62,7 +62,7 @@ export function giMaterial(m, W) {
  ${m.userData.dull ? 'gWet*=.35;' : ''} diffuseColor.rgb*=mix(1.,.55,gWet*(1.-metalnessFactor)); roughnessFactor=mix(roughnessFactor,.13,gWet*.85);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
  ${m.userData.noDirect ? 'reflectedLight.directSpecular*=0.;' : ''}
- vec3 gSky=mix(uAmb,uZen,.35), gP=vWp+(gF-gN)*.20; reflectedLight.indirectDiffuse=material.diffuseColor*(gSky*skyE(gP,gN)+uCandle*candleE(gP,gN));
+ vec3 gSky=mix(uAmb,uZen,.35), gP=vWp+(gF-gN)*.20; reflectedLight.indirectDiffuse=material.diffuseColor*(gSky*skyE(gP,gN)+uCandle*candleE(gP,gN)); if(uSurge>0.){ if(inRoom(gP)) reflectedLight.indirectDiffuse+=material.diffuseColor*uSgC*.020; else if(vWp.z>-3.){ vec3 l=vec3(clamp(vWp.x,-12.4,-6.),1.65,-3.)-vWp; float d=dot(l,l); reflectedLight.indirectDiffuse+=material.diffuseColor*uSgC*.30*max(dot(gN,l)/sqrt(d),0.)*(-l.z/sqrt(d))/(d+1.2); } }
  { vec3 gR=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); vec4 a=skySH(vWp,gF); float o=clamp((a.x+3.*dot(a.yzw,gR))/max(uOpen.x+3.*dot(uOpen.yzw,gR),.08),0.,1.); reflectedLight.indirectSpecular*=o; }`);
   };
   m.customProgramCacheKey = () => key + '|gi' + (m.userData.dull || '') + (m.userData.noDirect ? 'n' : ''); m.needsUpdate = true;
