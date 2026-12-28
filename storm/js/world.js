@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GUST_GLSL, LIGHT_GLSL, TOWER, PORCH, ROAD, SURGE } from './weather.js';
 import { buildStation } from './station.js';
-import { giMaterial, GI_GLSL } from './gi.js';
+import { giMaterial, GI_GLSL, REAL_GLSL } from './gi.js';
 import { bakeImpostor, plantImpostors, FADE_GLSL } from './forest.js';
 import { hillAt, SHEEN_GLSL } from './ground.js';
 import { makeMeadow } from './meadow.js';
@@ -117,11 +117,12 @@ export function makeWorld(renderer, W, tex, glb) {
     const lone = d < .15; spots.push([x, z, lone ? .95 + r() * .4 : (r() < .3 ? .34 + r() * .25 : .62 + r() * .55), r() * 6.28]);
   }
   // and on to the horizon: thousands more, thick in the hollows of the same noise, thinning into fields
-  const all = spots.map(([x, z, sc, a]) => [x, -.08, z, sc, sc * (.85 + .3 * ((x * 7.13 + z * 3.7) % 1 + 1) % 1), a]); let s2 = 4242; const r3 = () => (s2 = (s2 * 48271) % 2147483647) / 2147483647, CELL = 6.6;
+  const keep = ([x, z], i) => { const lone = spots.every((q, j) => j === i || (q[0] - x) ** 2 + (q[1] - z) ** 2 > 90); return (i * 37 % 100) < (lone ? 60 : 30); }, stay = spots.filter(keep);
+  const all = stay.map(([x, z, sc, a]) => [x, -.08, z, sc, sc * (.85 + .3 * ((x * 7.13 + z * 3.7) % 1 + 1) % 1), a]); let s2 = 4242; const r3 = () => (s2 = (s2 * 48271) % 2147483647) / 2147483647, CELL = 6.6;
   for (let gx = -640; gx < 640; gx += CELL) for (let gz = -640; gz < 640; gz += CELL) {
-    const x = gx + r3() * CELL, z = gz + r3() * CELL, a = r3(), b = r3(), c = r3(), rr = Math.hypot(x, z); if (Math.hypot(x, z - 15) < 92 || rr > 640 || Math.abs(z - ROAD) < 13 || spots.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 22)) continue;
+    const x = gx + r3() * CELL, z = gz + r3() * CELL, a = r3(), b = r3(), c = r3(), rr = Math.hypot(x, z); if (Math.hypot(x, z - 15) < 92 || rr > 640 || Math.abs(z - ROAD) < 13 || stay.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 22)) continue;
     // copses and hedgerow clumps with long open views between them, closing into woods only on the far hills
-    const ss = THREE.MathUtils.smoothstep, d = ss(W.tex(3, x / 210 + .13, z / 210 + .41) * .55 + W.tex(1, x / 70, z / 70) * .2 + W.tex(0, x / 640 + .2, z / 640) * .25, .52, .62); if (a > .0035 + d * (.07 + .33 * ss(rr, 230, 520))) continue;
+    const ss = THREE.MathUtils.smoothstep, d = ss(W.tex(3, x / 210 + .13, z / 210 + .41) * .55 + W.tex(1, x / 70, z / 70) * .2 + W.tex(0, x / 640 + .2, z / 640) * .25, .52, .62); if (a > .0014 + d * (.022 + .11 * ss(rr, 260, 540))) continue;
     const sc = d < .1 ? .9 + b * .4 : .55 + b * .62; all.push([x, hillAt(W, x, z) - .3, z, sc, sc * (.85 + .5 * c), c * 40]);
   }
   all.sort((p, q) => Math.hypot(p[0], p[2] - 10) - Math.hypot(q[0], q[2] - 10));       // nearest first, so hidden ones are skipped early
@@ -156,7 +157,7 @@ void main(){ float wideRing=step(1.,aP.z), az=fract(aP.z), S=mix(72.,136.,wideRi
   p+=sd*position.x*max(.009+.009*az,d*uPix*.8)*(1.-.35*y);
   vec3 E=mix(uAmb,uZen,.45)*(.22+.78*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift, L; for(int i=0;i<LAMPS;i++) E+=lampE(i,p,L)*(.35+.4*y); if(uSurge>0.) E+=surgeE(p,vec3(0.))*(.25+.9*y);
   vec3 c=grassMix(q,y,aP.w);
-  c*=(.35+.95*y)*(.75+.5*az)*2.3; c+=vec3(.06,.07,.07)*smoothstep(.55,1.2,g)*y; c*=gustSheen(g,d); E+=uBoltC*mix(.7,.065,uClear)*(.20+.55*y+uClear*2.0*y*pow(max(dot(v,uSun),0.),3.))*sunAt(p);
+  c*=(.35+.95*y)*(.75+.5*az)*2.3; c+=vec3(.06,.07,.07)*smoothstep(.55,1.2,g)*y; c*=gustSheen(g,d)*(1.+.22*smoothstep(.55,1.15,g)); E+=uBoltC*mix(.7,.065,uClear)*(.20+.55*y+uClear*2.0*y*pow(max(dot(v,uSun),0.),3.))*sunAt(p);
   vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*mix(vec3(1.35),vec3(1.30,1.0,.62),uClear*uWarm); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*(.35+.65*texture2D(tB,vB).g/.15),1.); }` }));
   grass.frustumCulled = false; scene.add(grass);
   // taller stems gone to seed, cut from scans, standing above the rest
@@ -214,22 +215,23 @@ export function makeSky(W) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: W.U,
     vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }`,
     fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uHor,uFlashDir,uSun; uniform float uFlash,uClear; uniform vec3 uSunSky,uMoon,uSkyW; ${GUST_GLSL}${LIGHT_GLSL}
-float hash(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+${REAL_GLSL}float hash(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
 void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec2 p=windUV(d.xz)/(y+.11); float a=uTime*uWind*.0011;
   float n1=texture2D(tNoise,p*.055-vec2(a,0.)).a; vec2 w=vec2(n1-.5)*.09; float n2=texture2D(tNoise,p*.13+w-vec2(a*1.9,0.)).b, n3=texture2D(tNoise,p*.36+w*2.-vec2(a*3.1,.02)).b;
   float c=n1*.50+n2*.33+n3*.17; float k=smoothstep(.28,.72,c); vec3 lo=uZen*.55, hi=mix(uZen,uHor,.55)*1.12; vec3 col=mix(hi,lo,k);
   float scud=smoothstep(.56,.75,texture2D(tNoise,p*.21-vec2(a*4.6,.1)).b*.7+n3*.3); col=mix(col,uZen*.42,scud*.55);
   col=mix(col,uHor*.34,exp(-y*5.)); float t=max(dot(d,uFlashDir),0.); col+=uFlash*vec3(.62,.72,1.)*(.10+1.5*pow(t,7.))*(.35+k*.9)*(.35+uHor.g*1.5);
   if(uClear>.001){
+    // side is clamped because rounding can push it a hair below 0, and a power of a negative is not a number
     // open evening sky: warm at the sun, violet away from it, thin cloud lit from below
-    float mu=dot(d,uSunSky), side=.5+.5*dot(normalize(d.xz+vec2(1e-4)),normalize(uSunSky.xz)); vec3 hor=mix(vec3(.40,.31,.36),vec3(1.05,.56,.25),side*side), e=mix(hor,vec3(.36,.36,.42),smoothstep(0.,.20,y)); e=mix(e,vec3(.10,.165,.30),smoothstep(.10,.75,y));
+    float mu=dot(d,uSunSky), side=clamp(.5+.5*dot(normalize(d.xz+vec2(1e-4)),normalize(uSunSky.xz)),0.,1.); vec3 hor=mix(vec3(.40,.31,.36),vec3(1.05,.56,.25),side*side), e=mix(hor,vec3(.36,.36,.42),smoothstep(0.,.20,y)); e=mix(e,vec3(.10,.165,.30),smoothstep(.10,.75,y));
     vec2 q=vec2(d.x,d.z)/(y+.10); float t0=uTime*.0016, a1=texture2D(tNoise,q*vec2(.050,.105)+vec2(t0,.1)).a, a2=texture2D(tNoise,q*vec2(.15,.36)+a1*.12+vec2(t0*1.7,.4)).b, a3=texture2D(tNoise,q*vec2(.5,1.3)+a2*.1).b;
     float cl=smoothstep(.50,.80,a1*.55+a2*.32+a3*.13)*smoothstep(.015,.10,y)*(1.-.55*smoothstep(.35,.9,y)); vec3 lit=mix(vec3(.30,.25,.33),vec3(1.45,.74,.40),pow(max(side,0.),1.6)*(1.-.45*smoothstep(.1,.6,y)));
     float Wd=uSkyW.x, Wt=uSkyW.y, Wn=uSkyW.z;                // how much day, dusk and night
     if(Wd>0.){ e=mix(e,mix(vec3(.62,.76,.92),vec3(.10,.24,.60),pow(smoothstep(-.02,.75,y),.6)),Wd); lit=mix(lit,vec3(1.25,1.24,1.22)*(.72+.4*a2),Wd); }
     e+=mix(vec3(1.25,.60,.22),vec3(.42,.40,.34),Wd)*(.34*pow(max(mu,0.),7.)+.75*pow(max(mu,0.),70.)); 
     if(Wt>0.){ vec3 k=mix(vec3(1.),mix(vec3(.050,.058,.125),vec3(.34,.15,.115),pow(side,2.5)*exp(-y*4.5)),Wt); e*=k; lit*=mix(vec3(1.),mix(vec3(.05,.045,.085),vec3(.17,.066,.072),pow(side,2.)),Wt); }
-    if(Wn>0.){ float mm=dot(d,uMoon); vec3 q3=normalize(d); vec2 sp=vec2(atan(q3.z,q3.x)*190./6.28318*max(.15,sqrt(1.-q3.y*q3.y)),asin(clamp(q3.y,-1.,1.))*60.); sp=vec2(q3.x,q3.z)/(1.+q3.y)*88.; vec2 si=floor(sp), sf=fract(sp)-.5; float h=hash(si), r2=length(sf-(vec2(hash(si+3.1),hash(si+7.7))-.5)*.7), star=smoothstep(.055+.05*fract(h*97.),0.,r2)*step(.55,h)*pow(fract(h*31.),5.)*(.75+.25*sin(uTime*(2.+5.*h)+h*40.));
+    if(Wn>0.){ float mm=dot(d,uMoon); vec3 q3=normalize(d); vec2 sp=vec2(q3.x,q3.z)/(1.+q3.y)*88.; vec2 si=floor(sp), sf=fract(sp)-.5; float h=hash(si), r2=length(sf-(vec2(hash(si+3.1),hash(si+7.7))-.5)*.7), star=smoothstep(.055+.05*fract(h*97.),0.,r2)*step(.55,h)*pow(fract(h*31.),5.)*(.75+.25*sin(uTime*(2.+5.*h)+h*40.));
       vec3 nt=mix(vec3(.0105,.0135,.0215),vec3(.0028,.0042,.0105),smoothstep(0.,.55,y))+vec3(.55,.62,.80)*star*smoothstep(.02,.25,y)*.9+vec3(.030,.036,.050)*(pow(max(mm,0.),18.)*.5+pow(max(mm,0.),300.)*2.);
       vec2 mp=vec2(dot(d,normalize(cross(vec3(0.,1.,0.),uMoon))),dot(d,cross(uMoon,normalize(cross(vec3(0.,1.,0.),uMoon)))))/.021; float disc=smoothstep(1.,.93,length(mp))*step(0.,mm); nt=mix(nt,vec3(.95,.97,1.)*1.1*(.62+.55*texture2D(tNoise,mp*.09+.3).b),disc);
       e=mix(e,nt,Wn); lit=mix(lit,vec3(.012,.0145,.021)*(1.+5.*pow(max(mm,0.),12.)),Wn); }
@@ -240,6 +242,6 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec2 p=windUV(d.xz)/(y+.
     float th=clamp(k*.55+smoothstep(.36,.64,c)*.45,0.,1.)-.30*pow(side,2.)*exp(-y*5.), op=smoothstep(0.,.35,uClear*uClear*1.35-th); vec3 rim=mix(mix(vec3(1.5,.62,.26),vec3(.9),Wd),vec3(.05),max(Wt,Wn));
     col+=rim*uClear*(.10+.75*pow(side,3.))*(.25+.75*(1.-k))*mix(.35,1.,exp(-y*2.)); col=mix(col,e,op);
   }
-  gl_FragColor=vec4(col,1.); }` }));
+  gl_FragColor=vec4(real(col),1.); }` }));
   m.frustumCulled = false; m.renderOrder = -10; return m;
 }

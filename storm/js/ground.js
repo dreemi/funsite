@@ -1,10 +1,10 @@
 // Wet asphalt, puddles, the road and the soil: one flat plane, one shader, a true mirrored reflection.
 import * as THREE from 'three';
-import { GI_GLSL, TOP_GLSL } from './gi.js';
+import { GI_GLSL, TOP_GLSL, REAL_GLSL } from './gi.js';
 import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
 // Bent grass shows its pale side. Far off, that flash is all you see of a gust, so it grows with distance.
-export const SHEEN_GLSL = 'float gustSheen(float g, float d){ return mix(1.,mix(.52,2.15,smoothstep(.22,1.05,g)),smoothstep(18.,75.,d)); }\n';
+export const SHEEN_GLSL = 'float gustSheen(float g, float d){ return mix(1.,mix(.94,1.62,smoothstep(.42,1.20,g)),smoothstep(18.,75.,d)); }\n';
 
 // flat where you walk and along the highway, rising into low wooded hills far away
 const CELL = 30, N = 60; let field;
@@ -23,7 +23,7 @@ precision highp float; varying vec3 vW;
 #include <packing>
 uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash, uWet, uClear;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
-${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}${SHEEN_GLSL}
+${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}${SHEEN_GLSL}${REAL_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 vec2 h22(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 // expanding rings where drops land in standing water
@@ -86,7 +86,7 @@ void main(){
   vec2 off=(viewMatrix*vec4(Nn.x,0.,Nn.z,0.)).xy*vec2(.16,.30)/(1.+dist*.02);
   float lod=1.+rough*6.5; vec3 R=vec3(0.); float tw=0.;
   for(int i=-2;i<=3;i++){ float f=float(i), w=exp(-f*f*.22); vec2 u=uv+off+vec2(0.,f*(.012+rough*.05));
-    R+=min(textureLod(tRefl,clamp(u,.002,.998),lod*.62).rgb,vec3(9.))*w; tw+=w; } R/=tw;
+    R+=min(real(textureLod(tRefl,clamp(u,.002,.998),lod*.62).rgb),vec3(9.))*w; tw+=w; } R/=tw;
   float nv=clamp(dot(Nn,V),.02,1.); float F=.025+.975*pow(1.-nv,5.); F=min(F,.72);
   // light
 float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
@@ -107,7 +107,7 @@ float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   float graze=1.-exp(-dist*.055);
   float fuzz=ra*(.03+.30*graze)*mix(.5,1.,pave)+snake*(.10+.42*graze)*smoothstep(.35,1.05,g)*uMist*open*1.15;
   col=mix(col,glow,clamp(fuzz,0.,.8));
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=vec4(real(col),1.);
 }`
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(CELL * N, CELL * N, N, N).rotateX(-Math.PI / 2), mat), q = m.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, hillAt(W, q.getX(i), q.getZ(i)));
