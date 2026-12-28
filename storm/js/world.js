@@ -22,6 +22,12 @@ function windy(mat, W, move) {
   mat.customProgramCacheKey = () => move; return mat;
 }
 
+const SUN_GLSL = `
+#include <packing>
+uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uSun; uniform float uClear;
+float sunAt(vec3 p){ if(uClear<.02) return 1.; vec3 q=(uBoltM*vec4(p,1.)).xyz; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return 1.; return step(q.z-.0016,unpackRGBAToDepth(textureLod(tBolt,q.xy,0.))); }
+`;
+
 // Lay a texture over any shape at true scale: each face is mapped from the direction it faces.
 function boxUV(g, k) {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
@@ -91,7 +97,7 @@ export function makeWorld(W, tex, glb) {
     if ((x > -5.3 && x < 20.3 && z > 0 && z < 15.3) || (x > 4.6 && x < 10.4 && z > -9.6 && z < 1) || (Math.abs(cx) < 2.8 + 4 * Math.max(0, Math.min(1, (z - 38) / 7)) && z > 14 && z < 46) || (x > PORCH.x0 - .1 && x < PORCH.x1 + .1 && z > PORCH.z0 && z < PORCH.z1 + .2) || Math.hypot(x - TOWER.x, z - TOWER.z) < 4.2 || Math.abs(z - ROAD) < 4.5) continue;
     aP.set([x, z, r(), r()], i * 4); i++; }
   gg.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); gg.instanceCount = NB;
-  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; uniform vec3 uBoltC; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
+  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}${SUN_GLSL}
 void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(tNoise,q/17.,0.).a, H=(.42+.72*aP.z*aP.z+.62*n)*mix(.55,1.2,smoothstep(11.,30.,length(q-vec2(2.,-2.)))); vec3 b=vec3(q.x,0.,q.y); float d=distance(b,cameraPosition);
   float a=aP.w*6.283; vec2 lean=vec2(cos(a),sin(a))*.35+uDir*(.25+1.15*g+.22*g*sin(uTime*(6.+4.*aP.z)+q.x*2.+a))*min(uWind*.085,1.7);
   float l=length(lean); vec2 dn=lean/max(l,.001); float th=min(l*y*1.05,1.45);
@@ -101,17 +107,17 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(t
   // living, tired, straw and dead, in drifts across the field and mixed blade by blade
   float k1=textureLod(tNoise,q/61.+.2,0.).a, k2=textureLod(tNoise,q/9.+.7,0.).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+(aP.w-.5)*1.15+.42,0.,1.);
   vec3 c=mix(vec3(.105,.165,.050),vec3(.215,.225,.082),smoothstep(0.,.42,dry)); c=mix(c,vec3(.50,.39,.185),smoothstep(.40,.74,dry)); c=mix(c,vec3(.27,.175,.10),smoothstep(.80,1.,dry)); c=mix(c,vec3(.46,.36,.18),smoothstep(.55,1.,y)*.55);
-  c*=(.35+.95*y)*(.75+.5*aP.z)*2.3; c+=vec3(.06,.07,.07)*smoothstep(.55,1.2,g)*y; E+=uBoltC*(.25+.5*y);
-  vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*1.35; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*(.35+.65*texture2D(tB,vB).g/.15),1.); }` }));
+  c*=(.35+.95*y)*(.75+.5*aP.z)*2.3; c+=vec3(.06,.07,.07)*smoothstep(.55,1.2,g)*y; E+=uBoltC*(.20+.45*y+uClear*2.0*y*pow(max(dot(v,uSun),0.),3.))*sunAt(p);
+  vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*mix(vec3(1.35),vec3(1.30,1.0,.62),uClear); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*(.35+.65*texture2D(tB,vB).g/.15),1.); }` }));
   grass.frustumCulled = false; scene.add(grass);
   // taller stems gone to seed, cut from scans, standing above the rest
   const NS = 11000, sg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1, 1, 4).translate(0, .5, 0), aQ = []; sg.index = pl.index; sg.setAttribute('position', pl.attributes.position); sg.setAttribute('uv', pl.attributes.uv);
   for (let i = 0; i < NB && aQ.length < NS * 4; i++) { const x = aP[i * 4], z = aP[i * 4 + 1]; if (Math.hypot(x - 2, z + 2) > 15 && W.tex(2, x / 23, z / 23) + r() * .5 > .72) aQ.push(x, z, r(), r()); }
   sg.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(aQ), 4)); sg.instanceCount = aQ.length / 4;
-  const stems = new THREE.Mesh(sg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, tB: { value: tex.seed } }, vertexShader: `attribute vec4 aP; uniform vec3 uBoltC; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
+  const stems = new THREE.Mesh(sg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, tB: { value: tex.seed } }, vertexShader: `attribute vec4 aP; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}${SUN_GLSL}
 void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3 b=vec3(q.x,0.,q.y); float a=aP.w*6.283; vec2 lean=vec2(cos(a),sin(a))*.16+uDir*(.16+.85*g+.20*g*sin(uTime*(5.+3.*aP.z)+q.x*2.+a))*min(uWind*.085,1.7);
   float l=length(lean); vec2 dn=lean/max(l,.001); float th=min(l*y*1.05,1.4); vec3 p=b+vec3(dn.x*sin(th),cos(th),dn.y*sin(th))*y*H, v=normalize(p-cameraPosition); p+=normalize(vec3(-v.z,0.,v.x))*position.x*H*.125;
-  vec3 E=mix(uAmb,uZen,.45)*(.4+.6*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift+uBoltC*.6; vC=E*mix(vec3(1.25,1.1,.85),vec3(.75,.6,.45),aP.w); vB=vec2((floor(aP.z*3.99)+uv.x)*.25,uv.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+  vec3 E=mix(uAmb,uZen,.45)*(.4+.6*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift+uBoltC*(.45+uClear*1.2*pow(max(dot(v,uSun),0.),3.))*sunAt(p); vC=E*mix(vec3(1.25,1.1,.85),vec3(.75,.6,.45),aP.w); vB=vec2((floor(aP.z*3.99)+uv.x)*.25,uv.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ vec4 t=texture2D(tB,vB,-.7); if(t.a<.38) discard; gl_FragColor=vec4(vC*t.rgb*1.5,1.); }` }));
   stems.frustumCulled = false; scene.add(stems); far.push(stems);
 
@@ -119,17 +125,19 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3
   W.U.uLampP.value[0].set(TOWER.x + .42, 8.0, TOWER.z + 3.1); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [.30, .135, .04];   // the candle: the only light the rain can catch
   const cp = station.candle, lan = new THREE.PointLight('#ffb468', 1, 14, 2); lan.position.copy(cp); scene.add(lan);
   lan.castShadow = true; lan.shadow.mapSize.set(512, 512); lan.shadow.camera.near = .04; lan.shadow.bias = -.004; lan.shadow.normalBias = .012; lan.shadow.radius = 3; lan.shadow.autoUpdate = false; lan.shadow.needsUpdate = true;
-  const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target); bolt.target.position.set(-2, 2, -2); let tick = 0;
+  const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target); bolt.target.position.set(-2, 2, -2); let tick = 0, wasSunny = false;
   bolt.castShadow = true; bolt.shadow.mapSize.set(2048, 2048); Object.assign(bolt.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 5, far: 220 }); bolt.shadow.bias = -.0006; bolt.shadow.normalBias = .04; bolt.shadow.autoUpdate = false; bolt.shadow.needsUpdate = true;
   Object.assign(W.U, { tBolt: { value: null }, uBoltM: { value: bolt.shadow.matrix }, uBoltC: { value: new THREE.Vector3() }, uBoltD: { value: new THREE.Vector3(0, 1, 0) } });
   updates.push(() => {
-    const U = W.U, k = .23 * Math.PI * W.flick * (.3 + .7 * W.lampK), t = W.time; lan.intensity = k; U.uLift.value = 1.3 + 3.1 * THREE.MathUtils.smoothstep(W.live.time, .1, .55); U.uCandle.value.set(lan.color.r, lan.color.g, lan.color.b).multiplyScalar(k);
+    const U = W.U, k = .23 * Math.PI * W.flick * (.3 + .7 * W.lampK), t = W.time; lan.intensity = k; U.uLift.value = (1.3 + 3.1 * THREE.MathUtils.smoothstep(W.live.time, .1, .55)) * (1 - U.uClear.value) + 1.25 * U.uClear.value; U.uCandle.value.set(lan.color.r, lan.color.g, lan.color.b).multiplyScalar(k);
     // the flame leans in the draught, so the shadows in the glass room breathe with it
     if (W.inCab && !W.calmFlash && (tick = (tick + 1) % 2) === 0) { lan.position.set(cp.x + .010 * Math.sin(t * 2.3) + .004 * Math.sin(t * 11), cp.y + .006 * (W.flick - .85) * 6, cp.z + .009 * Math.sin(t * 1.7 + 1)); lan.shadow.needsUpdate = true; }
     // each strike throws its own shadows, from wherever it hit
     if (W.struck) { W.struck = false; bolt.shadow.needsUpdate = true; }
-    const d = U.uBoltD.value.copy(U.uFlashDir.value).setY(.62).normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100); bolt.intensity = U.uFlash.value * .42 * Math.PI * (.35 + W.live.time);
-    U.uBoltC.value.set(.62, .72, 1).multiplyScalar(bolt.intensity / Math.PI); U.tBolt.value = bolt.shadow.map?.texture || null;
+    const C = U.uClear.value, sunny = C > .02 && U.uFlash.value < .01, d = U.uBoltD.value.copy(sunny ? U.uSun.value : U.uFlashDir.value); if (!sunny) d.setY(.62); d.normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100);
+    if (sunny) { bolt.color.setRGB(...W.sun); bolt.intensity = Math.PI * C * C; U.uBoltC.value.set(...W.sun).multiplyScalar(C * C); } else { bolt.color.setRGB(.62, .72, 1); bolt.intensity = U.uFlash.value * .42 * Math.PI * (.35 + W.live.time); U.uBoltC.value.set(.62, .72, 1).multiplyScalar(bolt.intensity / Math.PI); }
+    if (sunny !== wasSunny) { wasSunny = sunny; const c = bolt.shadow.camera; c.left = sunny ? -46 : -30; c.right = sunny ? 46 : 30; c.top = sunny ? 34 : 24; c.bottom = sunny ? -14 : -24; c.updateProjectionMatrix(); bolt.shadow.needsUpdate = true; }
+    U.tBolt.value = bolt.shadow.map?.texture || null;
     trees.forEach(m => m.castShadow = bolt.shadow.needsUpdate);
     glow.forEach(([m, c]) => m.color.copy(c).multiplyScalar(.35 + .65 * W.lampK));
   });
@@ -143,12 +151,22 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3
 export function makeSky(W) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: W.U,
     vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }`,
-    fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uHor,uFlashDir; uniform float uFlash; ${GUST_GLSL}${LIGHT_GLSL}
+    fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uHor,uFlashDir,uSun; uniform float uFlash,uClear; ${GUST_GLSL}${LIGHT_GLSL}
 void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec2 p=windUV(d.xz)/(y+.11); float a=uTime*uWind*.0011;
   float n1=texture2D(tNoise,p*.055-vec2(a,0.)).a; vec2 w=vec2(n1-.5)*.09; float n2=texture2D(tNoise,p*.13+w-vec2(a*1.9,0.)).b, n3=texture2D(tNoise,p*.36+w*2.-vec2(a*3.1,.02)).b;
   float c=n1*.50+n2*.33+n3*.17; float k=smoothstep(.28,.72,c); vec3 lo=uZen*.55, hi=mix(uZen,uHor,.55)*1.12; vec3 col=mix(hi,lo,k);
   float scud=smoothstep(.56,.75,texture2D(tNoise,p*.21-vec2(a*4.6,.1)).b*.7+n3*.3); col=mix(col,uZen*.42,scud*.55);
   col=mix(col,uHor*.34,exp(-y*5.)); float t=max(dot(d,uFlashDir),0.); col+=uFlash*vec3(.62,.72,1.)*(.10+1.5*pow(t,7.))*(.35+k*.9)*(.35+uHor.g*1.5);
+  if(uClear>.001){
+    // open evening sky: warm at the sun, violet away from it, thin cloud lit from below
+    float mu=dot(d,uSun), side=.5+.5*dot(normalize(d.xz+vec2(1e-4)),normalize(uSun.xz)); vec3 hor=mix(vec3(.40,.31,.36),vec3(1.05,.56,.25),side*side), e=mix(hor,vec3(.36,.36,.42),smoothstep(0.,.20,y)); e=mix(e,vec3(.10,.165,.30),smoothstep(.10,.75,y));
+    vec2 q=vec2(d.x,d.z)/(y+.10); float t0=uTime*.0016, a1=texture2D(tNoise,q*vec2(.050,.105)+vec2(t0,.1)).a, a2=texture2D(tNoise,q*vec2(.15,.36)+a1*.12+vec2(t0*1.7,.4)).b, a3=texture2D(tNoise,q*vec2(.5,1.3)+a2*.1).b;
+    float cl=smoothstep(.50,.80,a1*.55+a2*.32+a3*.13)*smoothstep(.015,.10,y)*(1.-.55*smoothstep(.35,.9,y)); vec3 lit=mix(vec3(.30,.25,.33),vec3(1.45,.74,.40),pow(max(side,0.),1.6)*(1.-.45*smoothstep(.1,.6,y)));
+    e+=vec3(1.25,.60,.22)*(.34*pow(max(mu,0.),7.)+.75*pow(max(mu,0.),70.)); e=mix(e,lit,cl*.80); e+=vec3(1.,.72,.42)*(smoothstep(.99990,.99995,mu)*60.+pow(max(mu,0.),900.)*3.)*(1.-cl*.6);
+    // a far line of woods, soft with haze
+    float az=atan(d.z,d.x), hl=.010+.016*texture2D(tNoise,vec2(az*1.1,.3)).a+.006*texture2D(tNoise,vec2(az*6.,.7)).b; e=mix(mix(vec3(.085,.085,.095),hor,.42),e,smoothstep(hl-.0015,hl+.0015,d.y));
+    col=mix(col,e,uClear);
+  }
   gl_FragColor=vec4(col,1.); }` }));
   m.frustumCulled = false; m.renderOrder = -10; return m;
 }

@@ -201,7 +201,7 @@ vec3 room(vec3 o, vec3 r, float px){ vec3 c=vec3(0.);
   else { t=(uTy.y-o.y)/r.y; h=o+r*t; if(t>0.&&length(h.xz-vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}))<3.7){ vec3 l=uF-h; vec2 s=h.xz+l.xz*((uTy.x-uTy.y)/l.y); vec2 k=abs(s-uTab.xy)-uTab.zw; c+=pow(texture2D(tFloor,h.xz/1.9).rgb,vec3(2.2))*uCandle*l.y/pow(dot(l,l),1.5)*smoothstep(-.02,.05,max(k.x,k.y)); } }
   // wax and stick
   float s=dot(uF-o,r); vec3 q=o+r*s-uF; float x=length(q.xz), y=q.y; if(s<0.) return c;
-  float body=smoothstep(.013+px,.011-px*.4,x)*step(y,-.012)*smoothstep(-.235,-.225,y); c=mix(c,uCandle*(7.*exp(y*22.)+1.1)*vec3(1.,.86,.62),body);
+  float body=smoothstep(.013+px,.011-px*.4,x)*step(y,-.012)*smoothstep(-.235,-.225,y); c=mix(c,uCandle*(7.*exp(min(y,0.)*22.)+1.1)*vec3(1.,.86,.62),body);
   // flame: a hot teardrop, a soft glow around it
   float sway=.0022*sin(uTime*7.3)*smoothstep(-.01,.03,y); float w=.0062*smoothstep(-.016,-.004,y)*smoothstep(.034,.0,y)+.0005; float fl=smoothstep(w+px,w*.35,abs(x-sway))*step(-.018,y)*step(y,.036);
   float d2=dot(q,q); c+=vec3(1.,.58,.20)*fl*34.+vec3(1.,.52,.18)*(.0011/(d2+.0006)+.0045/(d2+.02)); return c; }
@@ -209,6 +209,6 @@ void main(){ vec3 C=cameraPosition-vec3(${T.x.toFixed(1)},0.,${T.z.toFixed(1)});
   vec3 V=normalize(vW-cameraPosition), N=normalize(vG); if(dot(N,V)>0.) N=-N; float cs=-dot(N,V), F=.045+.955*pow(1.-cs,5.); F=min(F*1.9,.75);
   // old glass is never quite flat, and has two faces, so the image wavers and doubles
   vec2 g=vec2(dot(vW.xz,normalize(vec2(-N.z,N.x))),vW.y); vec2 wv=(texture2D(tNoise,g*.33).rg-.5)*.012+(texture2D(tNoise,g*1.3+.4).rg-.5)*.0022; vec3 T1=normalize(cross(N,vec3(0.,1.,0.))); vec3 Nw=normalize(N+T1*wv.x+vec3(0.,wv.y,0.));
-  vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; if(!(c.r+c.g+c.b<1e4)) discard; gl_FragColor=vec4(c*F*1.5,0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
+  vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; gl_FragColor=vec4(min(c*F*1.5,vec3(60.)),0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
   return { water, shine, props, candle: new THREE.Vector3(cx, top + .02, cz) };
 }

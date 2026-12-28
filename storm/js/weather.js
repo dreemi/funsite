@@ -2,7 +2,7 @@
 // The CPU (sound, camera, swinging sign) and the GPU (rain, mist, ground, grass, trees)
 // read the same map with the same maths, so everything reacts to the same gust.
 import * as THREE from 'three';
-import { SCENES, TIMES } from './presets.js';
+import { SCENES, TIMES, EVENING } from './presets.js';
 
 // Where things stand, in metres. The highway runs along x at z = ROAD.
 export const TOWER = { x: 0, z: -6, r: 3.9, deck: 6.9, deckR: 5.5, roofY: 10.3, roofR: 5.7 };
@@ -109,13 +109,13 @@ export class Weather {
     const u = v => ({ value: v }), arr = f => Array.from({ length: LAMPS }, f);
     this.U = {
       tNoise: u(t), uDir: u(new THREE.Vector2(1, 0)), uAdv: u(0), uTime: u(0), uWind: u(13), uGust: u(1), uRain: u(1), uMist: u(1),
-      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1),
+      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1), uClear: u(0), uWet: u(1), uSun: u(new THREE.Vector3(...EVENING.dir).normalize()),
       uLampP: u(arr(v3)), uLampC: u(arr(v3)), uLampD: u(arr(() => new THREE.Vector4(0, -1, 0, -1))),
       tDepth: u(null), uRes: u(new THREE.Vector2()), uNear: u(.08), uFar: u(900)
     };
     this.lampBase = arr(() => [0, 0, 0]);
     this.time = 0; this.exposure = 1; this.lampK = 1; this.nextFront = 9;
-    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.flick = 1;
+    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.flick = 1; this.rate = 1.6;
   }
   tex(ch, u, v) {
     u = (u - Math.floor(u)) * N - .5; v = (v - Math.floor(v)) * N - .5;
@@ -148,27 +148,27 @@ export class Weather {
     this.onBolt?.({ dist, angle, strength: s, sheet, height });
   }
   update(dt, cam) {
-    const U = this.U, L = this.live, P = this.p, k = 1 - Math.exp(-dt * 1.6);
+    const U = this.U, L = this.live, P = this.p, k = 1 - Math.exp(-dt * this.rate);
     for (const n in P) if (typeof P[n] === 'number') L[n] += (P[n] - L[n]) * k;
     this.time += dt; U.uTime.value = this.time;
     const a = L.windAngle * Math.PI / 180; U.uDir.value.set(Math.cos(a), Math.sin(a));
-    U.uWind.value = L.wind; U.uGust.value = L.gust; U.uRain.value = L.rain; U.uMist.value = L.mist;
+    U.uWind.value = L.wind; U.uGust.value = L.gust; U.uClear.value = L.clear < .004 ? 0 : L.clear; U.uWet.value += (Math.min(1, L.rain * 2.5) - U.uWet.value) * (1 - Math.exp(-dt * .9)); U.uRain.value = L.rain; U.uMist.value = L.mist;
     U.uAdv.value += L.wind * .95 * dt;
     U.uFront.value += L.wind * 1.25 * dt;
-    if ((this.nextFront -= dt) < 0) this.squall(cam, (.45 + Math.random() * .4) * L.gust);
+    if (L.clear < .3 && (this.nextFront -= dt) < 0) this.squall(cam, (.45 + Math.random() * .4) * L.gust);
     // time of day
     const x = L.time * 2, A = TIMES[x < 1 ? 0 : 1], B = TIMES[x < 1 ? 1 : 2], m = x < 1 ? x : x - 1;
     const mix = (p, q) => p.map((v, i) => Math.exp(Math.log(v) * (1 - m) + Math.log(q[i]) * m));
-    this.exposure = A.exposure + (B.exposure - A.exposure) * m; this.lampK = A.lamp + (B.lamp - A.lamp) * m;
+    const C = U.uClear.value, ev = (p, q) => p.map((v, i) => v + (q[i] - v) * C); this.exposure = (A.exposure + (B.exposure - A.exposure) * m) * (1 - C) + EVENING.exposure * C; this.lampK = (A.lamp + (B.lamp - A.lamp) * m) * (1 - C) + EVENING.lamp * C; this.sun = EVENING.sun;
     const q = this.time; this.flick = this.calmFlash ? 1 : .84 + .09 * Math.sin(q * 7.3) * Math.sin(q * 2.1) + .06 * Math.sin(q * 17.9 + 1) + .05 * Math.sin(q * 31 + 2);
     // lightning
-    if (L.lightning > .02 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
+    if (L.lightning > .02 && L.clear < .12 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
     let f = 0;
     this.pulses = this.pulses.filter(q => { q[0] -= dt; if (q[0] <= 0) f = Math.max(f, q[1]); return q[0] > 0; });
     this.flash = Math.max(this.flash * Math.exp(-dt * 11), f);
     const F = this.calmFlash ? 0 : this.flash; U.uFlash.value = F; this.flashShape = this.flash / (this.peak || 1); U.uBoltG.value.set(.62, .72, 1).multiplyScalar(F * (.10 + .5 * (1 - L.time)));
     const day = 1 - L.time, fl = F * (.015 + .4 * day * day);
-    const hz = mix(A.horizon, B.horizon), zn = mix(A.zenith, B.zenith);
+    const hz = ev(mix(A.horizon, B.horizon), EVENING.horizon), zn = ev(mix(A.zenith, B.zenith), EVENING.zenith);
     U.uHor.value.fromArray(hz);
     U.uAmb.value.set(hz[0] + fl * .8, hz[1] + fl * .9, hz[2] + fl * 1.1);
     U.uZen.value.set(zn[0] + fl * .7, zn[1] + fl * .8, zn[2] + fl);

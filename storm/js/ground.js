@@ -10,7 +10,7 @@ export function makeGround(W, tex, refl) {
     fragmentShader: /* glsl */`
 precision highp float; varying vec3 vW;
 #include <packing>
-uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash;
+uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash, uWet, uClear;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
 ${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
@@ -38,6 +38,8 @@ void main(){
   vec3 a1=texture2D(tA,p/3.4).rgb, a2=texture2D(tA,vec2(p.y,-p.x)/9.1).rgb;
   vec3 alb=mix(a1,a2,.35)*.85*(.7+.6*nz.g);
   vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.40,.54,.30)*(.6+.7*nz.b);
+  // far off, where single blades are too small to draw, the ground takes the colour of the grass
+  { float k1=texture2D(tNoise,p/61.+.2).a, k2=texture2D(tNoise,p/9.+.7).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+.42,0.,1.); vec3 turf=mix(vec3(.12,.17,.055),vec3(.42,.34,.17),smoothstep(.15,.8,dry))*(.45+.5*nz.b); soil=mix(soil,turf,smoothstep(16.,55.,dist)); }
   // paint, worn by the grain of the asphalt
   float wear=smoothstep(.12,.42,a1.g+nf.b*.35-.12), pt=0., yl=0.;
   if(road<0.){ yl=line(abs(p.y-${ROAD}.)-.14,.055); pt=line(abs(p.y-${ROAD}.)-3.75,.06); }
@@ -48,7 +50,7 @@ void main(){
   vec3 fall=vec3(uDir.x*ws*.8,-8.5,uDir.y*ws*.8);
   float open=openSky(vec3(p.x,.02,p.y),fall,1.6)*underSky(vec3(p.x-uDir.x*.15,.05,p.y-uDir.y*.15));
   float drift=max(open,smoothstep(.62,.35,nz.a+.15*nf.a)*.55);
-  float wet=mix(.12,1.,drift)*smoothstep(0.,.25,uRain+.1);
+  float wet=mix(.12,1.,drift)*uWet;
   float h=nz.a*.62+nf.a*.3+(a1.g-.2)*.3;
   float gut=smoothstep(1.4,0.,abs(road-.1))*pave*.10;          // water collects along the road edge
   float pud=smoothstep(.47,.40,h-gut-.04*uRain)*pave*drift;
@@ -79,7 +81,7 @@ float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   vec3 E=mix(uZen,uAmb,.35)*sky, S=vec3(0.), l;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
   E+=uCandle*candleE(vec3(p.x,.03,p.y),vec3(0.,1.,0.));
-  if(uFlash>.002){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
+  if(uBoltC.x>.0004){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
   if(uFlash>.002){ vec3 q=reflect(-V,Nn); S+=uBoltG*pow(max(dot(normalize(q.xz),uBoltH.xz),0.),uBoltH.y*1.6)*smoothstep(0.,.06,q.y)*film*(.4+14.*pow(1.-max(Nn.y*V.y,0.),4.)); }   // the bolt, mirrored in the wet road
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;

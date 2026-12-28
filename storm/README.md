@@ -21,4 +21,4 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 
 **If you move a wall, window or the candle:** the light in `assets/light_*.bin` is traced ahead of time, so it has to be traced again. `tools/bake.cpp` does that from a list of the building's triangles; the exact input is described at the top of the file.
 
-**Keys:** WASD walk, Shift run, G squall, L lightning, T tune, H hide.
+**Keys:** WASD walk, Shift run, G squall, L lightning, T tune, H hide, M menu.

@@ -13,7 +13,7 @@ import { makeBolt } from './bolt.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY = 'storm-settings', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const fail = m => { $('go').hidden = true; $('msg').textContent = m; };
+const fail = m => { document.body.className = 'failed'; $('msg').textContent = m; };
 
 async function boot(kept) {
   let renderer;
@@ -37,8 +37,9 @@ async function boot(kept) {
   const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
   if (saved.look !== 3) { delete saved.lightning; if (saved.look !== 2) { delete saved.time; if (kept) delete kept.me; } }          // settings from before the darker version
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
+  W.p.clear = 0; const mine = { ...W.p };                                         // your storm; the menu runs its own calm evening
   if (typeof saved.vol === 'number') sound.vol = saved.vol;
-  if (calm) W.p.lightning = W.live.lightning = 0; W.calmFlash = calm;
+  if (calm) mine.lightning = 0; Object.assign(W.p, SCENES.calm); Object.assign(W.live, SCENES.calm); W.U.uWet.value = 0; W.calmFlash = calm;
   await loadGI(W); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(64, 1, .08, 900);
   const post = makePost(renderer, W), world = makeWorld(W, tex, glb), ground = makeGround(W, tex, post.refl), rain = makeRain(W), leaves = makeLeaves(W, tex.leaf);
@@ -46,13 +47,16 @@ async function boot(kept) {
 
   // a small sky-only environment so wet metal and paint have something to reflect
   const env = new THREE.Scene(); env.add(makeSky(W)); const pm = new THREE.PMREMGenerator(renderer); let envT = -1, envRT;
-  const refreshEnv = () => { if (Math.abs(W.live.time - envT) < .02) return; envT = W.live.time; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
+  const refreshEnv = () => { const e = W.live.time + W.U.uClear.value * 2; if (Math.abs(e - envT) < (W.U.uClear.value > .02 && envT > 0 ? .25 : .02)) return; envT = e; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
 
   // ---- you
   const me = { x: 12.2, z: 13.2, y: 0, fl: 0, yaw: .50, pitch: .13, vx: 0, vz: 0, bob: 0 }, keys = new Set(), camV = new THREE.Vector3(), last = new THREE.Vector3();
   if (kept?.me) Object.assign(me, kept.me);
   const move = { x: 0, y: 0 };
+  // the menu's own viewpoint, and how much of it we are using (1 menu, 0 you)
+  const shot = { p: new THREE.Vector3(27.5, 2.35, 21.5), at: new THREE.Vector3(-9, 5.2, 2), q: new THREE.Quaternion(), m: new THREE.Matrix4(), v: new THREE.Vector3() }; let menu = 1, menuTo = 1;
   const walk = dt => {
+    if (menu > .15) { me.vx = me.vz = 0; return; }
     const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); let f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - move.y, s = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + move.x;
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } const v = keys.has('ShiftLeft') ? 5.2 : 2.3, sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), e = 1 - Math.exp(-dt * 9);
     me.vx += ((-sn * f + cs * s) * v - me.vx) * e; me.vz += ((-cs * f - sn * s) * v - me.vz) * e; 
@@ -80,9 +84,14 @@ async function boot(kept) {
     camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); 
     if (!calm) { rumble = rumble.filter(q => t < q[0] + 2.5); for (const [t0, a] of rumble) if (t > t0) { const e = a * .011 * Math.exp(-(t - t0) * 1.9); camera.rotation.x += e * Math.sin(t * 41); camera.rotation.z += e * .7 * Math.sin(t * 53 + 1); camera.position.y += e * .5 * Math.sin(t * 37); } }      // you feel the close ones
     camera.updateMatrixWorld();
-    const ind = indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
+    const ind = menu < .3 && indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
     W.inCab = ind && me.fl > 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
+    if (menu > 0) {
+      const sp = calm ? 9 : 1 / 7; menu = menuTo > menu ? Math.min(1, menu + dt * sp * 1.8) : Math.max(0, menu - dt * sp); const e = menu * menu * menu * (menu * (menu * 6 - 15) + 10), dr = calm ? 0 : 1;
+      shot.v.copy(shot.p); shot.v.x += dr * .55 * Math.sin(t * .061); shot.v.y += dr * .10 * Math.sin(t * .13); shot.v.z += dr * .4 * Math.sin(t * .047 + 1); shot.m.lookAt(shot.v, shot.at, camera.up); shot.q.setFromRotationMatrix(shot.m);
+      camera.position.lerp(shot.v, e); camera.position.y += Math.sin(e * Math.PI) * 1.6; camera.quaternion.slerp(shot.q, e); camera.updateMatrixWorld();
+    }
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
     bolt.update(dt, 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y, post.fog.texture); rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
@@ -101,29 +110,34 @@ async function boot(kept) {
     }
     if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); }
   };
-  window.storm = { THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+  window.storm = { get menu() { return menu; }, set menu(v) { menu = menuTo = v; if (!v) { Object.assign(W.p, mine); Object.assign(W.live, mine); W.U.uWet.value = 1; } }, THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls
-  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
+  const snap = () => ({ ...mine, vol: sound.vol, quality: mode, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
   window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, y: me.y, fl: me.fl, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
-  const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = W.p[n]; $('vol').value = sound.vol; $('quality').value = mode; };
-  for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { W.p[n] = +e.target.value; save(); });
+  const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = mine[n]; $('vol').value = sound.vol; $('quality').value = mode; };
+  for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { mine[n] = +e.target.value; if (!menuTo) W.p[n] = mine[n]; save(); });
   $('vol').addEventListener('input', e => { sound.vol = +e.target.value; save(); }); $('quality').addEventListener('change', e => { quality(e.target.value); save(); });
-  $('reset').onclick = () => { Object.assign(W.p, SCENES.hardRain); if (calm) W.p.lightning = 0; show(); save(); }; show();
+  $('reset').onclick = () => { Object.assign(mine, SCENES.hardRain); if (calm) mine.lightning = 0; if (!menuTo) Object.assign(W.p, mine); show(); save(); }; show();
   const squall = () => W.squall(me, 1, 48); $('squall').onclick = squall;
-  const panel = v => { $('panel').hidden = !v; $('tune').setAttribute('aria-expanded', v); }; $('tune').onclick = () => panel($('panel').hidden);
+  const panel = v => { $('panel').hidden = !v; for (const b of ['tune', 'options']) $(b).setAttribute('aria-expanded', v); }; $('tune').onclick = () => panel($('panel').hidden);
   let entered = false; const view = $('view'), lock = () => { try { view.requestPointerLock?.()?.catch?.(() => { }); } catch { } };
-  $('go').disabled = false; $('go').textContent = 'Step outside'; $('load').hidden = true;
-  $('go').onclick = async () => { entered = true; $('intro').hidden = true; $('hud').hidden = false; view.focus(); if (matchMedia('(pointer:fine)').matches) lock(); sound.start().catch(() => { $('note').textContent = 'Sound could not load here.'; }); };
+  // ---- menu: the storm rolls in when you start, and clears when you come back
+  const body = document.body, begin = () => {
+    if (entered) return; entered = true; menuTo = 0; W.rate = calm ? 9 : .62; Object.assign(W.p, mine); W.nextFront = 7; W.nextBolt = 6.5; panel(false); body.className = 'play'; view.focus(); if (matchMedia('(pointer:fine)').matches) lock();
+    setTimeout(() => { if (entered) W.rate = 1.6; }, 9000); sound.start().catch(() => { $('note').textContent = 'Sound could not load here.'; });
+  };
+  const leave = () => { if (!entered) return; entered = false; keys.clear(); move.x = move.y = 0; document.exitPointerLock?.(); menuTo = 1; if (menu === 0) menu = .001; W.rate = calm ? 9 : .9; Object.assign(W.p, SCENES.calm); W.pulses = []; panel(false); body.className = 'menu'; document.activeElement?.blur?.(); };
+  body.className = 'menu'; $('go').onclick = begin; $('options').onclick = () => panel($('panel').hidden); $('leave').onclick = leave;
   const look = (dx, dy, k) => { me.yaw -= dx * k; me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - dy * k)); };
   addEventListener('mousemove', e => { if (document.pointerLockElement === view) look(e.movementX, e.movementY, .0021); });
   const ptr = new Map();
   view.addEventListener('pointerdown', e => { if (!entered) return; if (e.pointerType === 'mouse') { panel(false); lock(); } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, walk: e.pointerType !== 'mouse' && e.clientX < innerWidth * .4 }); view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
-  addEventListener('keydown', e => { if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyG') squall(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+  addEventListener('keydown', e => { if (!entered && e.code === 'Enter' && document.activeElement === body) return begin(); if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
+    if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 }
 const start = d => boot(d || {}).catch(e => { console.error(e); fail('The storm could not load. Reload the page to try again.'); });

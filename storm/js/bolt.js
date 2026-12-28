@@ -19,8 +19,8 @@ void main(){ vec3 d=normalize(aB-aA), m=(aA+aB)*.5, r=m-cameraPosition; float z=
     fragmentShader: `precision highp float; varying float vX,vZ,vB,vC; uniform float uI,uVeil; uniform sampler2D tFog; ${DEPTH_GLSL}
 void main(){ vec2 uv=gl_FragCoord.xy/uRes; float air=max(texture2D(tFog,uv).a,0.), see=sceneDist(uv)<min(vZ,860.)?1.-smoothstep(.02,.22,air):1.; if(see<.01) discard;       // trees lost in the rain cannot hide it
   float x=abs(vX);
-  float core=smoothstep(vC*1.25,vC*.35,x), halo=pow(1.-x,4.); vec3 c=vec3(1.,.95,1.)*core*46.+vec3(.40,.48,1.)*halo*.85; if(!(c.r*vB*uI<1e4)) discard;
-  gl_FragColor=vec4(c*vB*uI*uVeil*see,0.); }` }));
+  float core=smoothstep(vC*1.25,vC*.35,x), halo=pow(1.-x,4.); vec3 c=vec3(1.,.95,1.)*core*46.+vec3(.40,.48,1.)*halo*.85; 
+  gl_FragColor=vec4(min(c*vB*uI*uVeil*see,vec3(80.)),0.); }` }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = -5;
 
   let n = 0, ws = 1; const v = () => new THREE.Vector3(), R = Math.random, put = (a, b, w, br, t) => { if (n >= MAX) return; a.toArray(A, n * 3); b.toArray(B, n * 3); D.set([w, br, t], n * 3); n++; };

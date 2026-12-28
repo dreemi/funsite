@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Storm engine</title>
-<meta name="claude:search" content="A first-person 3D weather simulator set at an old brick weather station beside a lonely highway. Hard rain arrives in walls of wind: gusts drive the rain, mist, ground spray, puddles, grass, trees and recorded sound together. Climb the observation tower, read the live radar and wind dial, trigger a squall, and tune rain, wind, mist, lightning and time of day.">
+<meta name="claude:search" content="A first-person 3D weather simulator that opens on a calm sunset menu set at an old brick weather station beside a lonely highway. Hard rain arrives in walls of wind: gusts drive the rain, mist, ground spray, puddles, grass, trees and recorded sound together. Climb the observation tower, read the live radar and wind dial, trigger a squall, and tune rain, wind, mist, lightning and time of day.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;900&display=swap">
 <style>
@@ -18,49 +18,57 @@ button:hover{border-color:var(--sod)}:focus-visible{outline:2px solid var(--sod)
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body>
+<body class="loading">
 <canvas id="view" tabindex="0" aria-label="An old weather station in heavy, gusting rain"></canvas>
 
 <style>
-#intro{position:fixed;inset:auto 0 0 0;padding:20vh clamp(20px,5vw,64px) clamp(28px,6vh,64px);background:linear-gradient(transparent,rgba(8,11,13,.86) 55%)}
-#intro h1{font-weight:900;font-size:clamp(44px,8vw,84px);line-height:.98;letter-spacing:-.02em;margin:0 0 12px}
-#intro p{margin:0 0 20px;max-width:56ch}
-#go{background:var(--sod);border-color:var(--sod);color:#1a1108;font-weight:900;font-size:19px;padding:10px 26px}#go:disabled{opacity:.6;cursor:default}
-#load{height:3px;width:min(280px,60vw);background:rgba(255,255,255,.2);margin-top:16px}#bar{height:100%;width:0;background:var(--sod);transition:width .2s}
+body{--fade:opacity .9s}
+#menu{position:fixed;left:clamp(22px,6vw,96px);bottom:clamp(26px,9vh,104px);transition:var(--fade);text-shadow:0 1px 14px rgba(20,12,8,.55)}
+#menu h1{font-weight:400;font-size:clamp(26px,3.4vw,42px);line-height:1.1;letter-spacing:.01em;margin:0 0 clamp(14px,3vh,28px)}
+#menu button{display:block;background:none;border:0;padding:0;min-height:44px;font-size:19px;text-shadow:inherit;opacity:.82;transition:opacity .2s,transform .2s}
+#menu button:hover,#menu button:focus-visible{opacity:1;transform:translateX(5px)}
+#line{height:1px;width:120px;background:rgba(238,240,234,.25)}#bar{height:100%;width:0;background:var(--ink);transition:width .2s}
+#msg{max-width:40ch;margin:0}#msg:empty{display:none}
+#view{transition:opacity 1.6s}body.loading #view{opacity:0}
+body.loading #menu button,body.failed #menu button,body.failed #line,body.menu #line{display:none}
+body.play #menu{opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
 </style>
-<section id="intro">
-  <h1>Hard rain</h1>
-  <p>The rain comes in walls. Watch the field and the road to see the next gust before it hits you, then take shelter in the station and climb to the glass room. Headphones help.</p>
-  <button id="go" disabled>Loading</button>
-  <div id="load"><div id="bar"></div></div>
-  <p id="msg" role="status" style="margin:12px 0 0"></p>
-</section>
+<main id="menu">
+  <h1>Storm engine</h1>
+  <div id="line"><div id="bar"></div></div>
+  <button id="go">Start</button>
+  <button id="options" aria-expanded="false" aria-controls="panel">Settings</button>
+  <p id="msg" role="status"></p>
+</main>
 
 <style>
-#hud{position:fixed;inset:0;pointer-events:none}#hud>*{pointer-events:auto}#hud.bare>*{display:none}
-#gauge{position:absolute;left:20px;bottom:18px;pointer-events:none;text-shadow:0 1px 8px #000}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}#hud button{pointer-events:auto}#hud.bare>*{display:none}
+body.play #hud{opacity:1;visibility:visible;transition:opacity 1.5s 6s}
+#gauge{position:absolute;left:20px;bottom:18px;text-shadow:0 1px 8px #000}
 #mph{font-weight:900;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
 #keys{font-size:14px;margin:4px 0 0;opacity:.85}@media(pointer:coarse){#keys span{display:none}#keys::after{content:"Left thumb walks, right thumb looks"}}
 #bar2{position:absolute;right:16px;top:16px;display:flex;gap:8px}
-#panel{position:absolute;right:16px;top:70px;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 86px);overflow-y:auto;background:var(--sheet);border-radius:6px;padding:14px 18px 18px}
+#panel{position:fixed;right:16px;top:70px;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 86px);overflow-y:auto;background:var(--sheet);border-radius:6px;padding:14px 18px 18px}
 #panel label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:12px;min-height:44px}
 #panel input{width:100%;height:28px;accent-color:var(--sod)}#panel select{width:100%;font-size:16px}
-#reset{width:100%;margin-top:10px}#note{font-size:14px;margin:0}
+#panel button{width:100%;margin-top:10px}#note{font-size:14px;margin:0}
+body.menu #panel{top:auto;bottom:clamp(26px,9vh,104px);background:none;padding:0 12px 0 0;text-shadow:0 1px 14px rgba(20,12,8,.7)}body.menu #panel input{accent-color:var(--ink)}body.menu #panel select{background:none;border-color:rgba(238,240,234,.35)}#panel option{background:#15191c}body.menu #panel .wx{display:none}
+@media(max-width:640px){body.menu #panel{bottom:auto;top:16px}}
 </style>
-<div id="hud" hidden>
-  <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · G squall · L lightning · T tune · H hide</span></p></div>
+<div id="hud">
+  <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · G squall · L lightning · T tune · H hide · M menu</span></p></div>
   <div id="bar2"><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
-  <div id="panel" hidden>
-    <label>Rain<input id="rain" type="range" min="0" max="1" step=".01"></label>
-    <label>Wind<input id="wind" type="range" min="0" max="26" step=".5"></label>
-    <label>Gustiness<input id="gust" type="range" min="0" max="1" step=".01"></label>
-    <label>Mist<input id="mist" type="range" min="0" max="1" step=".01"></label>
-    <label>Lightning<input id="lightning" type="range" min="0" max="1" step=".01"></label>
-    <label>Day to night<input id="time" type="range" min="0" max="1" step=".01"></label>
-    <label>Volume<input id="vol" type="range" min="0" max="1" step=".01"></label>
-    <label>Quality<select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
-    <p id="note" role="status"></p><button id="reset">Reset the weather</button>
-  </div>
+</div>
+<div id="panel" hidden>
+  <label class="wx">Rain<input id="rain" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx">Wind<input id="wind" type="range" min="0" max="26" step=".5"></label>
+  <label class="wx">Gustiness<input id="gust" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx">Mist<input id="mist" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx">Lightning<input id="lightning" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx">Day to night<input id="time" type="range" min="0" max="1" step=".01"></label>
+  <label>Volume<input id="vol" type="range" min="0" max="1" step=".01"></label>
+  <label>Quality<select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+  <p id="note" role="status"></p><button id="reset" class="wx">Reset the weather</button><button id="leave" class="wx">Back to menu</button>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>
