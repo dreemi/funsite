@@ -77,7 +77,7 @@ async function boot(kept) {
       const was = d.t; d.t = d.want ? Math.min(1, d.t + dt / 1.25) : Math.max(0, d.t - dt / .85); if (!d.want && was > .30 && d.t <= .30) sound.door(d, 'close', me); d.pose(); moved = true; }
     if (moved) { W.doorsMoved = true; if ((lit += dt) > .07 || DOORS.every(d => d.t === d.want)) { lit = 0; lightDoors([DOORS[0].open, DOORS[1].open]); } } };
   // ---- frame
-  let detail = 1, scale = 1, avg = 14, held = 0, mode = saved.quality || 'auto';
+  let count = 0, since = 0, detail = 1, scale = 1, avg = 14, held = 0, mode = saved.quality || 'auto';
   const cap = () => Math.min(devicePixelRatio || 1, 1.5);
   const resize = () => { const w = innerWidth, h = innerHeight, r = Math.min(cap() * scale, 2200 / Math.max(w, 1)); renderer.setPixelRatio(1); renderer.setSize(Math.max(2, w * r | 0), Math.max(2, h * r | 0), false); post.size(Math.max(2, w * r | 0), Math.max(2, h * r | 0)); camera.aspect = w / h; camera.fov = w < h ? 78 : 60; camera.updateProjectionMatrix(); };
   const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 190000 * detail | 0; world.meadow.geometry.instanceCount = world.meadow.userData.count * detail | 0; post.ao = m !== 'low'; resize(); };
@@ -112,6 +112,7 @@ async function boot(kept) {
   const loop = now => {
     const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
     avg += (ms - avg) * .04; held += ms;
+    if (++count && now - since > 500) { $('fps').textContent = Math.round(count * 1000 / (now - since)) + ' fps'; count = 0; since = now; }
     if (mode === 'auto' && held > 2500 && !document.hidden) {                 // trade pixels for smoothness, never the other way round
       if (avg > 21 && scale > .42) { scale = Math.max(.42, scale * .86); held = 0; if (scale < .55) { detail = .6; rain.update.detail = detail; world.grass.geometry.instanceCount = 100000; world.meadow.geometry.instanceCount = world.meadow.userData.count * .6 | 0; } resize(); }
       else if (avg < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); held = 0; resize(); }

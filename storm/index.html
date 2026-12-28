@@ -48,6 +48,7 @@ body.play #hud{opacity:1;visibility:visible;transition:opacity 1.5s 6s}
 #mph{font-weight:900;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
 #keys{font-size:14px;margin:4px 0 0;opacity:.85}@media(pointer:coarse){#keys span{display:none}#keys::after{content:"Left thumb walks, right thumb looks"}}
 #act{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:none;border:0;text-shadow:0 1px 8px #000;padding:6px 12px}#act kbd{font:inherit;font-weight:600;min-width:28px;line-height:26px;text-align:center;border:1px solid rgba(238,240,234,.6);border-radius:4px;background:var(--sheet)}@media(pointer:coarse){#act{background:var(--sheet);border:1px solid rgba(238,240,234,.32)}#act kbd{display:none}}
+#fps{position:absolute;right:16px;bottom:16px;font-size:12px;line-height:1;opacity:.6;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #000}
 #bar2{position:absolute;right:16px;top:16px;display:flex;gap:8px}
 #panel{position:fixed;right:16px;top:70px;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 86px);overflow-y:auto;background:var(--sheet);border-radius:6px;padding:14px 18px 18px}
 #panel label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:12px;min-height:44px}
@@ -60,6 +61,7 @@ body.menu #panel{top:auto;bottom:clamp(26px,9vh,104px);background:none;padding:0
 <div id="hud">
   <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · E doors · G squall · L lightning · T tune · H hide · M menu</span></p></div>
   <button id="act" hidden><kbd>E</kbd><span id="actw"></span></button>
+  <span id="fps" aria-hidden="true"></span>
   <div id="bar2"><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
 </div>
 <div id="panel" hidden>
