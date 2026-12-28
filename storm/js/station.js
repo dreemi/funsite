@@ -128,11 +128,12 @@ export function buildStation(W, tex, glb, kit) {
   prop('painted_wooden_chair_02', T.x - .15, T.deck, tz - .78, .15); solid(-.4, tz - 1.0, .12, tz - .5, 2);
   prop('binder_notebook', T.x - .12, ty, tz - .16, PI + .1); prop('seadogs_compass', T.x + .22, ty, tz - .2, 2.6); prop('binoculars', T.x + .12, ty, tz + .2, 1.0);
   prop('wooden_crate_01', T.x + 2.0, T.deck, T.z - 2.0, PI * .75); solid(1.6, T.z - 2.4, 2.4, T.z - 1.6, 2); prop('vintage_suitcase', T.x + 2.35, T.deck, T.z + 1.9, .8, .9); solid(1.9, T.z + 1.5, 2.8, T.z + 2.3, 2);
-  const cx = T.x + .42, cz = tz + .08, can = prop('wooden_candlestick', cx, ty, cz, 0), cb = new THREE.Box3().setFromObject(can), top = cb.isEmpty() ? ty + .22 : cb.max.y;
+  const sx = T.x - .30, sy = ty, szz = tz + .16, scopeBox = prop('vintage_spacecraft_instrument', sx, sy, szz, PI), sb = new THREE.Box3().setFromObject(scopeBox), st = sb.isEmpty() ? ty : ty + .247;
+  const cx = sx + .09, cz = szz + .01, can = prop('wooden_candlestick', cx, st, cz, 0), cb = new THREE.Box3().setFromObject(can), top = cb.isEmpty() ? st + .22 : cb.max.y;
   can.userData.noShadow = true; const flame = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffab48').multiplyScalar(3.2) })); flame.position.set(cx, top + .010, cz); scene.add(flame);
   updates.push(() => flame.scale.set(1, .75 + .4 * W.flick, 1));
   // the old scope: its round screen draws the real gust field around you, so you can see a squall coming
-  const sx = T.x - .30, sy = ty, szz = tz + .16, scopeBox = prop('vintage_spacecraft_instrument', sx, sy, szz, PI), scope = new THREE.Mesh(new THREE.CircleGeometry(.0745, 48), new THREE.ShaderMaterial({ uniforms: W.U, vertexShader: 'varying vec2 vP; void main(){ vP=position.xy/.0745; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; varying vec2 vP; ${GUST_GLSL}
+  const scope = new THREE.Mesh(new THREE.CircleGeometry(.0745, 48), new THREE.ShaderMaterial({ uniforms: W.U, vertexShader: 'varying vec2 vP; void main(){ vP=position.xy/.0745; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; varying vec2 vP; ${GUST_GLSL}
 void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)})+vec2(-vP.x,vP.y)*160.; float g=rainAt(vec3(p.x,0.,p.y),gustAt(p)); float n=texture2D(tNoise,p/31.).b; g+=(n-.5)*.16;
  float v=smoothstep(.45,1.25,g); vec3 c=mix(vec3(.02,.05,.025),vec3(.20,.62,.26),v*v);
  float a=atan(vP.x,vP.y)/6.28318, s=fract(uTime/5.-a); c*=.3+.9*exp(-s*2.4); c+=vec3(.15,.5,.22)*smoothstep(.992,1.,1.-s)*.5;
@@ -175,7 +176,7 @@ void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}
   const verts = [], uvs = []; let run = 0;
   for (const [a, b, c, d] of glassPanes) { const w = a.distanceTo(b), h2 = a.distanceTo(d), w2 = d.distanceTo(c), o = (w2 - w) / 2; for (const [p, u, v] of [[a, 0, 0], [b, w, 0], [c, w + o, h2], [a, 0, 0], [c, w + o, h2], [d, -o, h2]]) { verts.push(p); uvs.push(run + u, v); } run += 3.7; }
   const gg = new THREE.BufferGeometry().setFromPoints(verts); gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2)); gg.computeVertexNormals();
-  const glass = new THREE.Mesh(gg, new THREE.MeshPhysicalMaterial({ color: '#0a0f0e', roughness: .06, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false })); glass.renderOrder = 3; scene.add(glass);
+  const glass = new THREE.Mesh(gg, new THREE.MeshPhysicalMaterial({ color: '#0a0f0e', roughness: .06, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false })); glass.material.userData.noDirect = true; glass.renderOrder = 3; scene.add(glass);
   const water = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: W.U, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vU; varying vec3 vW; varying float vZ,vN; ${GUST_GLSL} void main(){ vU=uv; vW=position; vN=dot(normalize(normal.xz),-uDir)*sign(dot(normal.xz,position.xz-vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}))); vec4 m=viewMatrix*vec4(position,1.); vZ=-m.z; gl_Position=projectionMatrix*m; }`,
     fragmentShader: `precision highp float; varying vec2 vU; varying vec3 vW; varying float vZ,vN; ${GUST_GLSL}${LIGHT_GLSL}${DEPTH_GLSL}
@@ -188,5 +189,26 @@ void main(){ if(sceneDist(gl_FragCoord.xy/uRes)<vZ-.05||vZ>14.) discard; float w
     float tr=smoothstep(.05,.09,fy)*smoothstep(.05+.5*q.y+.15,.08,fy); float t=smoothstep(r*.55,r*.2,abs(x))*tr; n=mix(n,vec2(x/r,.25),t*.7); a=max(a,t*.55); }
   if(a<.02) discard; float near=smoothstep(8.,2.2,vZ); vec3 sky=mix(uAmb,uZen,.2), c=mix(sky*1.25,sky*.16,smoothstep(-.75,.55,n.y)); c+=sky*1.6*smoothstep(.35,.0,length(n-vec2(-.3,-.45)));
   a*=near*.85; gl_FragColor=vec4(c*a,a); }` })); water.frustumCulled = false; water.renderOrder = 50;
-  return { water, props, candle: new THREE.Vector3(cx, top + .02, cz) };
+  // The candle and its table, properly mirrored in the panes: each pixel of glass follows its reflected ray back into the room
+  const shine = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: { ...W.U, uF: { value: new THREE.Vector3(cx, top + .012, cz) }, uTab: { value: new THREE.Vector4(T.x, tz, .57, .35) }, uTy: { value: new THREE.Vector2(ty, T.deck) }, tWood: { value: tex.wood_c }, tFloor: { value: tex.floor_c } },
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: `varying vec3 vW,vG; varying float vZ; void main(){ vW=position; vG=normal; vec4 m=viewMatrix*vec4(position,1.); vZ=-m.z; gl_Position=projectionMatrix*m; }`,
+    fragmentShader: `precision highp float; varying vec3 vW,vG; varying float vZ; uniform vec3 uF,uCandle; uniform vec4 uTab; uniform vec2 uTy; uniform sampler2D tWood,tFloor,tNoise; uniform float uTime; ${DEPTH_GLSL}
+vec3 room(vec3 o, vec3 r, float px){ vec3 c=vec3(0.);
+  // table top and floor, lit by the flame, with the table's own shadow
+  if(abs(r.y)<1e-4) r.y=1e-4; float t=(uTy.x-o.y)/r.y; vec3 h=o+r*t; vec2 e=abs(h.xz-uTab.xy)-uTab.zw; float seen=0.;
+  if(t>0.&&max(e.x,e.y)<0.){ vec3 l=uF-h; c+=pow(texture2D(tWood,h.xz*1.1).rgb,vec3(2.2))*1.5*uCandle*max(l.y,.02)/pow(dot(l,l)+.004,1.5); seen=1.; }
+  else { t=(uTy.y-o.y)/r.y; h=o+r*t; if(t>0.&&length(h.xz-vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}))<3.7){ vec3 l=uF-h; vec2 s=h.xz+l.xz*((uTy.x-uTy.y)/l.y); vec2 k=abs(s-uTab.xy)-uTab.zw; c+=pow(texture2D(tFloor,h.xz/1.9).rgb,vec3(2.2))*uCandle*l.y/pow(dot(l,l),1.5)*smoothstep(-.02,.05,max(k.x,k.y)); } }
+  // wax and stick
+  float s=dot(uF-o,r); vec3 q=o+r*s-uF; float x=length(q.xz), y=q.y; if(s<0.) return c;
+  float body=smoothstep(.013+px,.011-px*.4,x)*step(y,-.012)*smoothstep(-.235,-.225,y); c=mix(c,uCandle*(7.*exp(y*22.)+1.1)*vec3(1.,.86,.62),body);
+  // flame: a hot teardrop, a soft glow around it
+  float sway=.0022*sin(uTime*7.3)*smoothstep(-.01,.03,y); float w=.0062*smoothstep(-.016,-.004,y)*smoothstep(.034,.0,y)+.0005; float fl=smoothstep(w+px,w*.35,abs(x-sway))*step(-.018,y)*step(y,.036);
+  float d2=dot(q,q); c+=vec3(1.,.58,.20)*fl*34.+vec3(1.,.52,.18)*(.0011/(d2+.0006)+.0045/(d2+.02)); return c; }
+void main(){ vec3 C=cameraPosition-vec3(${T.x.toFixed(1)},0.,${T.z.toFixed(1)}); if(C.y<${T.deck.toFixed(1)}||length(C.xz)>4.3||sceneDist(gl_FragCoord.xy/uRes)<vZ-.05) discard;
+  vec3 V=normalize(vW-cameraPosition), N=normalize(vG); if(dot(N,V)>0.) N=-N; float cs=-dot(N,V), F=.045+.955*pow(1.-cs,5.); F=min(F*1.9,.75);
+  // old glass is never quite flat, and has two faces, so the image wavers and doubles
+  vec2 g=vec2(dot(vW.xz,normalize(vec2(-N.z,N.x))),vW.y); vec2 wv=(texture2D(tNoise,g*.33).rg-.5)*.012+(texture2D(tNoise,g*1.3+.4).rg-.5)*.0022; vec3 T1=normalize(cross(N,vec3(0.,1.,0.))); vec3 Nw=normalize(N+T1*wv.x+vec3(0.,wv.y,0.));
+  vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; if(!(c.r+c.g+c.b<1e4)) discard; gl_FragColor=vec4(c*F*1.5,0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
+  return { water, shine, props, candle: new THREE.Vector3(cx, top + .02, cz) };
 }

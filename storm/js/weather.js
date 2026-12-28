@@ -109,7 +109,7 @@ export class Weather {
     const u = v => ({ value: v }), arr = f => Array.from({ length: LAMPS }, f);
     this.U = {
       tNoise: u(t), uDir: u(new THREE.Vector2(1, 0)), uAdv: u(0), uTime: u(0), uWind: u(13), uGust: u(1), uRain: u(1), uMist: u(1),
-      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()),
+      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1),
       uLampP: u(arr(v3)), uLampC: u(arr(v3)), uLampD: u(arr(() => new THREE.Vector4(0, -1, 0, -1))),
       tDepth: u(null), uRes: u(new THREE.Vector2()), uNear: u(.08), uFar: u(900)
     };
@@ -136,13 +136,16 @@ export class Weather {
     this.nextFront = 24 + Math.random() * 22;
   }
   strike(cam, near) {
-    this.struck = true;
-    const dist = near ? 300 + Math.random() * 250 : 500 + Math.random() * 2600, a = Math.random() * 6.283;
-    const s = Math.min(1, 700 / dist);
-    this.U.uFlashDir.value.set(Math.cos(a), .18, Math.sin(a)).normalize();
-    let t = 0;
-    for (let i = 0, n = 2 + (Math.random() * 3 | 0); i < n; i++) { this.pulses.push([t, s * (.5 + Math.random() * .5)]); t += .05 + Math.random() * .13; }
-    this.onBolt?.({ dist, angle: a, strength: s });
+    this.struck = true; const R = Math.random, r = R();
+    // some right on top of you, some a mile off, most rolling around the horizon
+    const dist = near ? 190 + R() * 330 : r < .22 ? 130 + R() * 370 : r < .58 ? 500 + R() * 1100 : 1600 + R() * 3000;
+    // more often than not, somewhere you are already looking
+    const look = Math.atan2(-Math.cos(cam.yaw || 0), -Math.sin(cam.yaw || 0)), angle = near || R() < .62 ? look + (R() - .5) * 1.0 : R() * 6.283;
+    const s = Math.min(1, Math.pow(420 / dist, .65)), sheet = !near && dist > 1600 && R() < .4;
+    this.U.uFlashDir.value.set(Math.cos(angle), .18, Math.sin(angle)).normalize(); this.U.uBoltH.value.set(Math.cos(angle), Math.min(260, Math.max(26, dist / 4)), Math.sin(angle)); this.peak = s;
+    let t = 0; this.pulses = []; for (let i = 0, n = 2 + (R() * 4 | 0); i < n; i++) { this.pulses.push([t, s * (i ? .45 + R() * .55 : 1)]); t += .05 + R() * .15; }
+    const height = Math.max(720, dist * .46) * (.85 + R() * .35); this.U.uBoltT.value = height / dist;
+    this.onBolt?.({ dist, angle, strength: s, sheet, height });
   }
   update(dt, cam) {
     const U = this.U, L = this.live, P = this.p, k = 1 - Math.exp(-dt * 1.6);
@@ -159,12 +162,12 @@ export class Weather {
     this.exposure = A.exposure + (B.exposure - A.exposure) * m; this.lampK = A.lamp + (B.lamp - A.lamp) * m;
     const q = this.time; this.flick = this.calmFlash ? 1 : .84 + .09 * Math.sin(q * 7.3) * Math.sin(q * 2.1) + .06 * Math.sin(q * 17.9 + 1) + .05 * Math.sin(q * 31 + 2);
     // lightning
-    if (L.lightning > .02 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 7 + Math.random() * 14; this.strike(cam); }
+    if (L.lightning > .02 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
     let f = 0;
     this.pulses = this.pulses.filter(q => { q[0] -= dt; if (q[0] <= 0) f = Math.max(f, q[1]); return q[0] > 0; });
     this.flash = Math.max(this.flash * Math.exp(-dt * 11), f);
-    const F = this.calmFlash ? 0 : this.flash; U.uFlash.value = F;
-    const day = 1 - L.time, fl = F * (.030 + .4 * day * day);
+    const F = this.calmFlash ? 0 : this.flash; U.uFlash.value = F; this.flashShape = this.flash / (this.peak || 1); U.uBoltG.value.set(.62, .72, 1).multiplyScalar(F * (.10 + .5 * (1 - L.time)));
+    const day = 1 - L.time, fl = F * (.015 + .4 * day * day);
     const hz = mix(A.horizon, B.horizon), zn = mix(A.zenith, B.zenith);
     U.uHor.value.fromArray(hz);
     U.uAmb.value.set(hz[0] + fl * .8, hz[1] + fl * .9, hz[2] + fl * 1.1);

@@ -10,6 +10,7 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 | `js/weather.js` | The gust field, squalls, lightning, shared shader code |
 | `js/ground.js` | Wet asphalt, puddles, reflections, water blowing over the ground |
 | `js/rain.js` | Falling rain, splashes, spray, roof runoff, leaves |
+| `js/bolt.js` | The visible lightning: a new forked bolt for every strike |
 | `js/gi.js` | Traced light and wet surfaces for every material |
 | `js/station.js` | The tower, its rooms, stair and instruments, and where you can walk |
 | `js/world.js` | The car, trees, grass, utility line, sky |

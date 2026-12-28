@@ -60,10 +60,11 @@ export function giMaterial(m, W) {
  { float run=texture2D(tNoise,vec2((vWp.x+vWp.z)*.9,vWp.y*.16+uTime*.05)).b; gWet*=mix(.6+.6*run,1.,max(gF.y,0.)); gWet=min(gWet,1.); }
  ${m.userData.dull ? 'gWet*=.35;' : ''} diffuseColor.rgb*=mix(1.,.55,gWet*(1.-metalnessFactor)); roughnessFactor=mix(roughnessFactor,.13,gWet*.85);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+ ${m.userData.noDirect ? 'reflectedLight.directSpecular*=0.;' : ''}
  vec3 gSky=mix(uAmb,uZen,.35), gP=vWp+(gF-gN)*.20; reflectedLight.indirectDiffuse=material.diffuseColor*(gSky*skyE(gP,gN)+uCandle*candleE(gP,gN));
  { vec3 gR=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); vec4 a=skySH(vWp,gF); float o=clamp((a.x+3.*dot(a.yzw,gR))/max(uOpen.x+3.*dot(uOpen.yzw,gR),.08),0.,1.); reflectedLight.indirectSpecular*=o; }`);
   };
-  m.customProgramCacheKey = () => key + '|gi' + (m.userData.dull || ''); m.needsUpdate = true;
+  m.customProgramCacheKey = () => key + '|gi' + (m.userData.dull || '') + (m.userData.noDirect ? 'n' : ''); m.needsUpdate = true;
 }
 
 // One look straight down at load: what is under a roof, a car or a table, and how high the thing above it is

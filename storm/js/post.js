@@ -14,13 +14,14 @@ export function makePost(renderer, W) {
 
   // The mist: walk along each view ray through rain curtains and blown spray
   const march = M({ ...U, uInv: inv, uHalf: { value: new THREE.Vector2() } }, /* glsl */`
-uniform mat4 uInv; uniform vec3 uHor; ${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${DEPTH_GLSL}
+uniform mat4 uInv; uniform vec3 uHor, uBoltH, uBoltG; uniform float uBoltT; ${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${DEPTH_GLSL}
 void main(){
   vec4 h=uInv*vec4(vUv*2.-1.,1.,1.); vec3 rd=normalize(h.xyz/h.w-cameraPosition);
   vec4 h0=uInv*vec4(0.,0.,1.,1.); float cz=dot(rd,normalize(h0.xyz/h0.w-cameraPosition));
   float far=min(sceneDist(vUv)/cz,170.);
   float j=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
   vec3 fall=vec3(uDir.x*uWind*.9,-8.5,uDir.y*uWind*.9);
+  vec3 bg=uBoltG*pow(max(dot(normalize(rd.xz+vec2(1e-4)),uBoltH.xz),0.),uBoltH.y)*smoothstep(-.12,.06,rd.y)*smoothstep(uBoltT*1.5,uBoltT*.45,rd.y/max(length(rd.xz),1e-3))*1.3;       // rain lit up around the bolt
   float T=1., t0=.4; vec3 S=vec3(0.); const float N=26.; float k=log(170./.4);
   for(float i=0.;i<N;i++){
     float t1=.4*exp(k*(i+1.)/N); if(t0>=far) break; float tb=min(t1,far), ds=tb-t0, t=t0+ds*j; vec3 p=cameraPosition+rd*t;
@@ -34,7 +35,7 @@ void main(){
     float low=exp(-max(p.y,0.)/.55)*smoothstep(.45,1.15,g)*smoothstep(.35,.75,w2)*2.6;
     float sg=.0022+uRain*(.0045+uMist*(.062*cur*open+.030*low*open+.004*open));
     if(indoors(p)) sg=0.;
-    float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3))*mix(1.,.30,smoothstep(10.,100.,t)), l;
+    float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3))*mix(1.,.30,smoothstep(10.,100.,t))+bg*smoothstep(8.,70.,t), l;
     for(int m=0;m<LAMPS;m++){ vec3 e=lampE(m,p,l); float f=max(dot(rd,l),0.); L+=e*(.16+.55*f*f*f*f); }
     S+=T*a*L; T*=1.-a; t0=t1; }
   gl_FragColor=vec4(S,T); }`);
@@ -58,7 +59,7 @@ vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; vec2 q=vUv-.5; c*=1.-dot(q,q)*.8;
   float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.80); c=mix(film(c),film(vec3(l))*c/max(l,1e-4),.25); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.18);
   c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
-  float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5; gl_FragColor=vec4(c+n*.022*(1.-l*.5),1.); }`);
+  float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5; gl_FragColor=vec4(c+n*.022*(1.-min(l,1.)*.5),1.); }`);
 
   // mirror
   const refl = { texture: { value: null }, matrix: { value: new THREE.Matrix4() } };
@@ -67,7 +68,7 @@ void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; v
   const run = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qs, cam); };
   let w = 4, h = 4;
   return {
-    refl, A, ao: true,
+    refl, A, fog: V2, ao: true,
     size(W2, H2) { w = W2; h = H2; A.setSize(w, h); Bf.setSize(w, h); const a = Math.ceil(w / 2), b = Math.ceil(h / 2); V1.setSize(a, b); V2.setSize(a, b); O1.setSize(a, b); O2.setSize(a, b); R.setSize(a, b); mips.forEach((m, i) => m.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); ups.forEach((m, i) => m.setSize(Math.max(2, w >> i + 1), Math.max(2, h >> i + 1))); U.uRes.value.set(w, h); },
     render(world, ground, rainScene, camera) {
       renderer.autoClear = true;
@@ -76,7 +77,7 @@ void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; v
       for (const v of [e, f, u]) v.y *= -1; mc.position.copy(e); mc.up.copy(u); mc.lookAt(e.clone().add(f)); mc.updateMatrixWorld(); mc.projectionMatrix.copy(camera.projectionMatrix); mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
       refl.matrix.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
       const fog = world.scene.fog; fog.color.setRGB(...U.uHor.value.toArray().map(v => v * .5)); fog.density = .010 + .006 * W.live.rain * W.live.mist;
-      const near = world.lights.some(l => l.shadow.needsUpdate) || Math.hypot(camera.position.x + 4, camera.position.z + 6) < 17; world.props.concat(world.far).forEach(o => o.visible = near && world.lights.some(l => l.shadow.needsUpdate)); ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; world.far.forEach(o => o.visible = true); world.props.forEach(o => o.visible = near);        // furniture is only drawn when you could see it
+      const near = world.lights.some(l => l.shadow.needsUpdate) || Math.hypot(camera.position.x + 4, camera.position.z + 6) < 17; world.props.concat(world.far, world.trees).forEach(o => o.visible = near && world.lights.some(l => l.shadow.needsUpdate)); ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; world.far.concat(world.trees).forEach(o => o.visible = true); world.props.forEach(o => o.visible = near);        // furniture is only drawn when you could see it
       fog.density = 0;
       renderer.setRenderTarget(A); renderer.render(world.scene, camera);
       renderer.autoClear = false;

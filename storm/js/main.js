@@ -9,6 +9,7 @@ import { makeWorld, makeSky } from './world.js';
 import { makePost } from './post.js';
 import { Sound } from './audio.js';
 import { loadGI, bakeTop } from './gi.js';
+import { makeBolt } from './bolt.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY = 'storm-settings', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -21,7 +22,7 @@ async function boot(kept) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 
   // ---- load, with honest progress
-  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', blade: 'jpg', bark_c: 'jpg', ...Object.fromEntries(['brick', 'plaster', 'floor', 'ceil', 'conc', 'slate', 'metal', 'wood', 'door'].flatMap(n => [[n + '_c', 'jpg'], [n + '_n', 'jpg']])), leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01',
+  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', blade: 'jpg', bark_c: 'jpg', ...Object.fromEntries(['brick', 'plaster', 'floor', 'ceil', 'conc', 'slate', 'metal', 'wood', 'door'].flatMap(n => [[n + '_c', 'jpg'], [n + '_n', 'jpg']])), leaves: 'png', leaf: 'png', seed: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01',
     'wooden_candlestick', 'wooden_table_02', 'painted_wooden_chair_02', 'vintage_spacecraft_instrument', 'binder_notebook', 'seadogs_compass', 'vintage_suitcase', 'rubber_boots', 'power_box_01', 'hanging_industrial_lamp', 'industrial_wall_lamp', 'vintage_day_bed',
     'WoodenTable_03', 'book_encyclopedia_set_01', 'standing_chalkboard_01', 'painted_wooden_table', 'hanging_picture_frame_02', 'vintage_grandfather_clock_01', 'wooden_crate_01', 'modular_electricity_poles', 'tree_a', 'tree_b', 'tree_c'];
   let done = 0; const total = Object.keys(TEX).length + GLB.length, tick = v => { $('bar').style.width = ++done / total * 100 + '%'; return v; };
@@ -34,7 +35,7 @@ async function boot(kept) {
 
   // ---- build
   const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
-  if (saved.look !== 2) { delete saved.time; delete saved.lightning; if (kept) delete kept.me; }          // settings from before the darker version
+  if (saved.look !== 3) { delete saved.lightning; if (saved.look !== 2) { delete saved.time; if (kept) delete kept.me; } }          // settings from before the darker version
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
   if (typeof saved.vol === 'number') sound.vol = saved.vol;
   if (calm) W.p.lightning = W.live.lightning = 0; W.calmFlash = calm;
@@ -70,24 +71,26 @@ async function boot(kept) {
   const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 150000 * detail | 0; post.ao = m !== 'low'; resize(); };
   addEventListener('resize', resize); quality(mode); refreshEnv();
   const eye = { x: 0, y: 0, z: 0, fov: 1 };
-  let gLocal = .5, cover = 0, inside = 0; rain.scene.add(world.water); W.nextFront = 3;
+  let gLocal = .5, cover = 0, inside = 0; const bolt = makeBolt(W); let rumble = []; rain.scene.add(bolt.mesh, world.water, world.shine); W.nextFront = 3;
   const step = (dt, draw = true) => {
     walk(dt); W.update(dt, me); refreshEnv();
     const g = gLocal = W.gustAt(me.x, me.z), t = W.time, k = calm ? 0 : Math.min(1, W.live.wind / 18) * g * (1 - inside) * (me.fl > 5 ? 1.5 : 1);
     const buf = (a, b) => Math.sin(t * a) * .6 + Math.sin(t * b + 1.3) * .4;
     camera.position.set(me.x, me.y + 1.66 + (calm ? 0 : Math.sin(me.bob * 4.2) * .018), me.z);
-    camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); camera.updateMatrixWorld();
+    camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); 
+    if (!calm) { rumble = rumble.filter(q => t < q[0] + 2.5); for (const [t0, a] of rumble) if (t > t0) { const e = a * .011 * Math.exp(-(t - t0) * 1.9); camera.rotation.x += e * Math.sin(t * 41); camera.rotation.z += e * .7 * Math.sin(t * 53 + 1); camera.position.y += e * .5 * Math.sin(t * 37); } }      // you feel the close ones
+    camera.updateMatrixWorld();
     const ind = indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
     W.inCab = ind && me.fl > 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
-    rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
+    bolt.update(dt, 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y, post.fog.texture); rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
     world.grass.material.uniforms.uPix.value = 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y;
     sound.update(W, g, cover, inside, me.yaw, document.hidden);
     if (draw) { renderer.info.reset(); post.render(world, ground, rain.scene, camera); }
   };
-  W.onBolt = b => sound.thunder(b, me.yaw);
+  W.onBolt = b => { sound.thunder(b, me.yaw); bolt.strike(camera.position, b); if (b.dist < 700) rumble.push([W.time + b.dist / 343, Math.min(1, 220 / b.dist)]); };
   let prev = 0, ui = 0;
   const loop = now => {
     const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
@@ -102,7 +105,7 @@ async function boot(kept) {
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls
-  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode, look: 2 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
+  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
   window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, y: me.y, fl: me.fl, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
   const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = W.p[n]; $('vol').value = sound.vol; $('quality').value = mode; };
   for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { W.p[n] = +e.target.value; save(); });

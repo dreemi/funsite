@@ -10,7 +10,7 @@ export function makeGround(W, tex, refl) {
     fragmentShader: /* glsl */`
 precision highp float; varying vec3 vW;
 #include <packing>
-uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD; uniform float uFlash;
+uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
 ${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
@@ -80,6 +80,7 @@ float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
   E+=uCandle*candleE(vec3(p.x,.03,p.y),vec3(0.,1.,0.));
   if(uFlash>.002){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
+  if(uFlash>.002){ vec3 q=reflect(-V,Nn); S+=uBoltG*pow(max(dot(normalize(q.xz),uBoltH.xz),0.),uBoltH.y*1.6)*smoothstep(0.,.06,q.y)*film*(.4+14.*pow(1.-max(Nn.y*V.y,0.),4.)); }   // the bolt, mirrored in the wet road
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks

@@ -70,34 +70,50 @@ export function makeWorld(W, tex, glb) {
   const dull = m => { m.userData.dull = 1; return m; }, sway = flutter => `float hh=max(local.y,0.)*length(instanceMatrix[1].xyz); float gg=gustAt(root.xz-uDir*hh*.4); float ph=root.x*1.3+root.z*.7;
  float bend=pow(hh/9.,1.6)*(.25+1.5*gg*gg)*uWind*.075*(1.+.22*sin(uTime*1.9+ph)+.10*sin(uTime*4.3+ph)); wp.xz+=uDir*bend; wp.y-=bend*bend*.10;` +
     (flutter ? `vec3 fq=local*2.3+vec3(ph); float am=(.05+.17*gg)*min(uWind*.09,1.4); wp.xyz+=am*vec3(sin(uTime*11.+fq.x*3.+fq.y),sin(uTime*13.+fq.z*3.)*.7,sin(uTime*9.7+fq.y*3.));` : '');
-  const barkM = dull(windy(std('#8a7f74', .8, 0, { map: tex.bark_c }), W, sway(false))), leafM = dull(windy(std('#93a874', .5, 0, { map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }), W, sway(true)));
+  const barkM = dull(windy(std('#8a7f74', .8, 0, { map: tex.bark_c }), W, sway(false))), leafM = dull(windy(std('#93a874', .92, 0, { map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }), W, sway(true)));
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, spots = [];
-  for (let i = 0; i < 200 && spots.length < 74; i++) {
-    const side = r(), x = side < .55 ? (r() - .5) * 190 : (r() < .5 ? -1 : 1) * (38 + r() * 40), z = side < .3 ? -27 - r() * 34 : side < .55 ? ROAD + 18 + r() * 40 : -30 + r() * 72;
-    if (z > ROAD - 8 && z < ROAD + 14) continue; if (spots.every(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 > 22)) spots.push([x, z, .62 + r() * .5, r() * 6.28]);
+  // woods, thickets, open ground and the odd tree on its own: a slow noise decides which is where
+  for (let i = 0; i < 9000 && spots.length < 150; i++) {
+    const x = (r() - .5) * 250, z = -100 + r() * 235; if ((Math.abs(x) < 33 && z > -24 && z < ROAD + 12) || (z > ROAD - 9 && z < ROAD + 14)) continue;
+    const d = THREE.MathUtils.smoothstep(W.tex(3, x / 210 + .13, z / 210 + .41) * .75 + W.tex(1, x / 70, z / 70) * .25, .46, .60), near = Math.hypot(x, z - 10) < 95; if (r() > .025 + .975 * d * (near ? 1 : .55)) continue;
+    const gap = 13 - 9.6 * d; if (spots.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < gap * gap)) continue;
+    const lone = d < .15; spots.push([x, z, lone ? .95 + r() * .4 : (r() < .3 ? .34 + r() * .25 : .62 + r() * .55), r() * 6.28]);
   }
   const trees = [], M0 = new THREE.Matrix4(); ['tree_a', 'tree_b', 'tree_c'].forEach((n, k) => { const list = spots.filter((_, i) => i % 3 === k);
-    glb[n]?.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.name.startsWith('leaves') ? leafM : barkM, list.length); trees.push(m); list.forEach(([x, z, sc, a], i) => m.setMatrixAt(i, M0.makeRotationY(a).scale(new THREE.Vector3(sc, sc, sc)).setPosition(x, -.08, z))); m.frustumCulled = false; scene.add(m); }); });
+    glb[n]?.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.name.startsWith('leaves') ? leafM : barkM, list.length); trees.push(m); list.forEach(([x, z, sc, a], i) => m.setMatrixAt(i, M0.makeRotationY(a).scale(new THREE.Vector3(sc, sc * (.85 + .3 * ((x * 7.13 + z * 3.7) % 1 + 1) % 1), sc)).setPosition(x, -.08, z))); m.frustumCulled = false; scene.add(m); }); });
 
   // ---- grass: the clearest place to watch a gust arrive
   const NB = 150000, gg = new THREE.InstancedBufferGeometry(), aP = new Float32Array(NB * 4);
-  gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -.75, .45, 0, .75, .45, 0, 0, 1, 0]), 3)); gg.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+  gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, -.92, .36, 0, .92, .36, 0, -.62, .70, 0, .62, .70, 0, 0, 1, 0]), 3)); gg.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
   for (let i = 0; i < NB;) { const a = r(), n2 = r();
     let x, z; if (a < .62) { x = -30 + r() * 68; z = -20 + r() * 63; } else if (a < .80) { x = (r() - .5) * 120; z = ROAD + 4.7 + n2 * n2 * 26; } else if (a < .92) { x = (r() < .5 ? -30 - n2 * n2 * 24 : 38 + n2 * n2 * 20); z = -22 + r() * 65; } else { x = (r() - .5) * 90; z = -20 - n2 * 18; }
     const cx = x - 13 - 1.6 * Math.sin((z - 15) * .105);
     if ((x > -5.3 && x < 20.3 && z > 0 && z < 15.3) || (x > 4.6 && x < 10.4 && z > -9.6 && z < 1) || (Math.abs(cx) < 2.8 + 4 * Math.max(0, Math.min(1, (z - 38) / 7)) && z > 14 && z < 46) || (x > PORCH.x0 - .1 && x < PORCH.x1 + .1 && z > PORCH.z0 && z < PORCH.z1 + .2) || Math.hypot(x - TOWER.x, z - TOWER.z) < 4.2 || Math.abs(z - ROAD) < 4.5) continue;
     aP.set([x, z, r(), r()], i * 4); i++; }
   gg.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); gg.instanceCount = NB;
-  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
-void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(tNoise,q/17.,0.).a, H=(.26+.50*aP.z*aP.z+.40*n)*mix(.62,1.15,smoothstep(16.,34.,length(q-vec2(4.,-2.)))); vec3 b=vec3(q.x,0.,q.y); float d=distance(b,cameraPosition);
+  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; uniform vec3 uBoltC; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
+void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(tNoise,q/17.,0.).a, H=(.42+.72*aP.z*aP.z+.62*n)*mix(.55,1.2,smoothstep(11.,30.,length(q-vec2(2.,-2.)))); vec3 b=vec3(q.x,0.,q.y); float d=distance(b,cameraPosition);
   float a=aP.w*6.283; vec2 lean=vec2(cos(a),sin(a))*.35+uDir*(.25+1.15*g+.22*g*sin(uTime*(6.+4.*aP.z)+q.x*2.+a))*min(uWind*.085,1.7);
   float l=length(lean); vec2 dn=lean/max(l,.001); float th=min(l*y*1.05,1.45);
   vec3 p=b+vec3(dn.x*sin(th),cos(th),dn.y*sin(th))*y*H; vec3 v=normalize(p-cameraPosition), sd=normalize(vec3(-v.z,0.,v.x));
-  p+=sd*position.x*max(.013+.010*aP.z,d*uPix*.8)*(1.-.35*y);
+  p+=sd*position.x*max(.009+.009*aP.z,d*uPix*.8)*(1.-.35*y);
   vec3 E=mix(uAmb,uZen,.45)*(.22+.78*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift, L; for(int i=0;i<LAMPS;i++) E+=lampE(i,p,L)*(.35+.4*y);
-  vec3 c=mix(vec3(.62,.66,.60),vec3(1.7,1.15,.95),clamp(aP.z*.7+n*.5-.15,0.,1.)); c*=.5+.8*y; c+=vec3(.25,.3,.3)*smoothstep(.55,1.2,g)*y;
-  vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*1.35; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*texture2D(tB,vB).rgb,1.); }` }));
+  // living, tired, straw and dead, in drifts across the field and mixed blade by blade
+  float k1=textureLod(tNoise,q/61.+.2,0.).a, k2=textureLod(tNoise,q/9.+.7,0.).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+(aP.w-.5)*1.15+.42,0.,1.);
+  vec3 c=mix(vec3(.105,.165,.050),vec3(.215,.225,.082),smoothstep(0.,.42,dry)); c=mix(c,vec3(.50,.39,.185),smoothstep(.40,.74,dry)); c=mix(c,vec3(.27,.175,.10),smoothstep(.80,1.,dry)); c=mix(c,vec3(.46,.36,.18),smoothstep(.55,1.,y)*.55);
+  c*=(.35+.95*y)*(.75+.5*aP.z)*2.3; c+=vec3(.06,.07,.07)*smoothstep(.55,1.2,g)*y; E+=uBoltC*(.25+.5*y);
+  vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*1.35; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*(.35+.65*texture2D(tB,vB).g/.15),1.); }` }));
   grass.frustumCulled = false; scene.add(grass);
+  // taller stems gone to seed, cut from scans, standing above the rest
+  const NS = 11000, sg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1, 1, 4).translate(0, .5, 0), aQ = []; sg.index = pl.index; sg.setAttribute('position', pl.attributes.position); sg.setAttribute('uv', pl.attributes.uv);
+  for (let i = 0; i < NB && aQ.length < NS * 4; i++) { const x = aP[i * 4], z = aP[i * 4 + 1]; if (Math.hypot(x - 2, z + 2) > 15 && W.tex(2, x / 23, z / 23) + r() * .5 > .72) aQ.push(x, z, r(), r()); }
+  sg.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(aQ), 4)); sg.instanceCount = aQ.length / 4;
+  const stems = new THREE.Mesh(sg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, tB: { value: tex.seed } }, vertexShader: `attribute vec4 aP; uniform vec3 uBoltC; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
+void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3 b=vec3(q.x,0.,q.y); float a=aP.w*6.283; vec2 lean=vec2(cos(a),sin(a))*.16+uDir*(.16+.85*g+.20*g*sin(uTime*(5.+3.*aP.z)+q.x*2.+a))*min(uWind*.085,1.7);
+  float l=length(lean); vec2 dn=lean/max(l,.001); float th=min(l*y*1.05,1.4); vec3 p=b+vec3(dn.x*sin(th),cos(th),dn.y*sin(th))*y*H, v=normalize(p-cameraPosition); p+=normalize(vec3(-v.z,0.,v.x))*position.x*H*.125;
+  vec3 E=mix(uAmb,uZen,.45)*(.4+.6*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift+uBoltC*.6; vC=E*mix(vec3(1.25,1.1,.85),vec3(.75,.6,.45),aP.w); vB=vec2((floor(aP.z*3.99)+uv.x)*.25,uv.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ vec4 t=texture2D(tB,vB,-.7); if(t.a<.38) discard; gl_FragColor=vec4(vC*t.rgb*1.5,1.); }` }));
+  stems.frustumCulled = false; scene.add(stems); far.push(stems);
 
   // ---- lights shared by the built-in materials and the custom shaders
   W.U.uLampP.value[0].set(TOWER.x + .42, 8.0, TOWER.z + 3.1); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [.30, .135, .04];   // the candle: the only light the rain can catch
@@ -112,7 +128,7 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(t
     if (W.inCab && !W.calmFlash && (tick = (tick + 1) % 2) === 0) { lan.position.set(cp.x + .010 * Math.sin(t * 2.3) + .004 * Math.sin(t * 11), cp.y + .006 * (W.flick - .85) * 6, cp.z + .009 * Math.sin(t * 1.7 + 1)); lan.shadow.needsUpdate = true; }
     // each strike throws its own shadows, from wherever it hit
     if (W.struck) { W.struck = false; bolt.shadow.needsUpdate = true; }
-    const d = U.uBoltD.value.copy(U.uFlashDir.value).setY(.62).normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100); bolt.intensity = U.uFlash.value * .55 * Math.PI * (.35 + W.live.time);
+    const d = U.uBoltD.value.copy(U.uFlashDir.value).setY(.62).normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100); bolt.intensity = U.uFlash.value * .42 * Math.PI * (.35 + W.live.time);
     U.uBoltC.value.set(.62, .72, 1).multiplyScalar(bolt.intensity / Math.PI); U.tBolt.value = bolt.shadow.map?.texture || null;
     trees.forEach(m => m.castShadow = bolt.shadow.needsUpdate);
     glow.forEach(([m, c]) => m.color.copy(c).multiplyScalar(.35 + .65 * W.lampK));
@@ -120,7 +136,7 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(t
   // everything solid casts and receives; pale things finally have a dark side
   const skip = new Set(); scene.traverse(o => { if (o.userData.noShadow) o.traverse(c => skip.add(c)); });
   scene.traverse(o => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; giMaterial(o.material, W); const s = !o.material.transparent && !skip.has(o) && !trees.includes(o) && o !== wm; o.castShadow = s; o.receiveShadow = !o.material.transparent; });
-  return { scene, solids, grass, trees, wires: wm, lights: [lan, bolt], candle: cp, water: station.water, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
+  return { scene, solids, grass, trees, wires: wm, lights: [lan, bolt], candle: cp, water: station.water, shine: station.shine, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
 }
 
 // Low storm cloud, two decks sliding with the wind, lit from inside by lightning
