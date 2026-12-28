@@ -8,7 +8,7 @@ export const SCENES = {
     gust: 0.85,       // 0..1  how uneven the wind is: 0 steady, 1 comes in walls
     mist: 0.7,        // 0..1  blown spray and rain curtains
     lightning: 0.35,  // 0..1  how often it strikes
-    time: 0.5,        // 0 day, 0.5 dusk, 1 night
+    time: 0.44,       // 0 day, 0.5 dusk, 1 night
     windAngle: 14     // degrees; 0 blows left to right along the road
   }
 };

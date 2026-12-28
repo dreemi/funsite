@@ -33,6 +33,7 @@ void main(){
     float cur=g*g*(.10+1.9*wisp*wisp)*exp(-max(p.y,0.)/18.);
     float low=exp(-max(p.y,0.)/.55)*smoothstep(.45,1.15,g)*smoothstep(.35,.75,w2)*2.6;
     float sg=.0022+uRain*(.0045+uMist*(.062*cur*open+.030*low*open+.004*open));
+    if(indoors(p)) sg=0.;
     float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3)), l;
     for(int m=0;m<LAMPS;m++){ vec3 e=lampE(m,p,l); float f=max(dot(rd,l),0.); L+=e*(.16+.55*f*f*f*f); }
     S+=T*a*L; T*=1.-a; t0=t1; }

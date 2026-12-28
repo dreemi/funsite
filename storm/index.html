@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Storm engine</title>
-<meta name="claude:search" content="A first-person 3D weather simulator set at a lonely highway fuel stop. Hard rain arrives in walls of wind: gusts drive the rain, mist, ground spray, puddles, grass, trees and recorded sound together. Walk around, shelter under the canopy, trigger a squall, and tune rain, wind, mist, lightning and time of day.">
+<meta name="claude:search" content="A first-person 3D weather simulator set at an old brick weather station beside a lonely highway. Hard rain arrives in walls of wind: gusts drive the rain, mist, ground spray, puddles, grass, trees and recorded sound together. Climb the observation tower, read the live radar and wind dial, trigger a squall, and tune rain, wind, mist, lightning and time of day.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;900&display=swap">
 <style>
@@ -19,7 +19,7 @@ button:hover{border-color:var(--sod)}:focus-visible{outline:2px solid var(--sod)
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="A highway fuel stop in heavy, gusting rain"></canvas>
+<canvas id="view" tabindex="0" aria-label="An old weather station in heavy, gusting rain"></canvas>
 
 <style>
 #intro{position:fixed;inset:auto 0 0 0;padding:20vh clamp(20px,5vw,64px) clamp(28px,6vh,64px);background:linear-gradient(transparent,rgba(8,11,13,.86) 55%)}
@@ -30,7 +30,7 @@ button:hover{border-color:var(--sod)}:focus-visible{outline:2px solid var(--sod)
 </style>
 <section id="intro">
   <h1>Hard rain</h1>
-  <p>The rain comes in walls. Watch the field and the road to see the next gust before it hits you, then get under the canopy. Headphones help.</p>
+  <p>The rain comes in walls. Watch the field and the road to see the next gust before it hits you, then take shelter in the station and climb to the glass room. Headphones help.</p>
   <button id="go" disabled>Loading</button>
   <div id="load"><div id="bar"></div></div>
   <p id="msg" role="status" style="margin:12px 0 0"></p>
@@ -48,7 +48,7 @@ button:hover{border-color:var(--sod)}:focus-visible{outline:2px solid var(--sod)
 #reset{width:100%;margin-top:10px}#note{font-size:14px;margin:0}
 </style>
 <div id="hud" hidden>
-  <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · G squall · L lightning · T tune · H hide</span></p></div>
+  <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · G squall · L lightning · B beacon · T tune · H hide</span></p></div>
   <div id="bar2"><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
   <div id="panel" hidden>
     <label>Rain<input id="rain" type="range" min="0" max="1" step=".01"></label>

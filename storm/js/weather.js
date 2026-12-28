@@ -4,8 +4,12 @@
 import * as THREE from 'three';
 import { SCENES, TIMES } from './presets.js';
 
-export const CANOPY = { hx: 8, hz: 4.5, h: 4.7 };
-export const STORE = { x0: -9, x1: 9, z0: -22, z1: -14, h: 4.3 };
+// Where things stand, in metres. The highway runs along x at z = ROAD.
+export const TOWER = { x: 0, z: -6, r: 3.9, deck: 6.9, deckR: 5.5, roofY: 10.3, roofR: 5.7 };
+export const WING = { x0: -13.4, x1: -3.78, z0: -9.4, z1: -3, h: 3.1 };
+export const PORCH = { x0: -13.8, x1: 2.4, z0: -9.9, z1: .6, h: 2.85 };
+export const ROAD = 48;
+const F = v => v.toFixed(3);
 export const LAMPS = 6;
 
 const N = 256;
@@ -71,13 +75,20 @@ vec3 dropLight(vec3 p, vec3 ray){
 }
 `;
 export const SHELTER_GLSL = /* glsl */`
-// Can a drop moving at v reach p, or does the canopy or the shop stop it first?
+#define TC vec2(${F(TOWER.x)},${F(TOWER.z)})
+bool indoors(vec3 p){ return p.y<${F(TOWER.roofY)} && length(p.xz-TC)<${F(TOWER.r)}+.6*clamp((p.y-7.72)/2.4,0.,1.); }
+// Can a drop moving at v reach p, or does the tower, its gallery, its roof or the porch stop it first?
 float openSky(vec3 p, vec3 v, float soft){
-  float k = 1., s; vec2 q, e;
-  if(p.y < ${CANOPY.h.toFixed(2)}){ s = (${CANOPY.h.toFixed(2)}-p.y)/max(-v.y,.1); q = p.xz - v.xz*s;
-    e = abs(q)-vec2(${CANOPY.hx.toFixed(2)},${CANOPY.hz.toFixed(2)}); k *= smoothstep(-soft,soft*.2+.001,max(e.x,e.y)); }
-  if(p.y < ${STORE.h.toFixed(2)}){ s = (${STORE.h.toFixed(2)}-p.y)/max(-v.y,.1); q = p.xz - v.xz*s - vec2(0.,${((STORE.z0 + STORE.z1) / 2).toFixed(2)});
-    e = abs(q)-vec2(${STORE.x1.toFixed(2)},${((STORE.z1 - STORE.z0) / 2).toFixed(2)}); k *= smoothstep(-soft,soft*.2+.001,max(e.x,e.y)); }
+  float k=1., dy=max(-v.y,.1); vec2 c=p.xz-TC;
+  if(p.y<${F(TOWER.roofY)}){
+    vec2 d=-v.xz*(${F(TOWER.roofY)}-p.y)/dy;                      // back along the path, up to roof height
+    k*=smoothstep(-soft,soft*.2+.001,length(c+d)-${F(TOWER.roofR)});
+    float t=clamp(-dot(c,d)/max(dot(d,d),1e-4),0.,1.);
+    k*=smoothstep(0.,.12,length(c+d*t)-${F(TOWER.r + .08)});
+    if(p.y<${F(TOWER.deck)}) k*=smoothstep(-soft,soft*.2+.001,length(c-v.xz*(${F(TOWER.deck)}-p.y)/dy)-${F(TOWER.deckR)});
+  }
+  if(p.y<${F(PORCH.h)}){ vec2 q=p.xz-v.xz*(${F(PORCH.h)}-p.y)/dy, e=abs(q-vec2(${F((PORCH.x0 + PORCH.x1) / 2)},${F((PORCH.z0 + PORCH.z1) / 2)}))-vec2(${F((PORCH.x1 - PORCH.x0) / 2)},${F((PORCH.z1 - PORCH.z0) / 2)});
+    k*=smoothstep(-soft,soft*.2+.001,max(e.x,e.y)); }
   return k;
 }
 `;
@@ -104,7 +115,7 @@ export class Weather {
     };
     this.lampBase = arr(() => [0, 0, 0]);
     this.time = 0; this.exposure = 1; this.lampK = 1; this.nextFront = 9;
-    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false;
+    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.beacon = true;
   }
   tex(ch, u, v) {
     u = (u - Math.floor(u)) * N - .5; v = (v - Math.floor(v)) * N - .5;

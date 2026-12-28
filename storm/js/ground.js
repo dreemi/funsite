@@ -1,6 +1,6 @@
 // Wet asphalt, puddles, the road and the soil: one flat plane, one shader, a true mirrored reflection.
 import * as THREE from 'three';
-import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL } from './weather.js';
+import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
 export function makeGround(W, tex, refl) {
   const mat = new THREE.ShaderMaterial({
@@ -27,20 +27,20 @@ void main(){
   float g=gustAt(p), ws=windSpeed(g);
   vec4 nz=texture2D(tNoise,p/19.), nf=texture2D(tNoise,p/4.3);
   // what is paved
-  float lot=min(box(p,vec2(-26.,-27.),vec2(26.,19.)), min(box(p,vec2(-20.,18.),vec2(-10.,27.)),box(p,vec2(10.,18.),vec2(20.,27.))));
-  float road=abs(p.y-30.)-4.2;
+  float cx=p.x-13.-1.6*sin((p.y-15.)*.105), mouth=smoothstep(38.,45.,p.y)*4.;         // the drive bends a little and opens at the road
+  float lot=min(box(p,vec2(-5.,.2),vec2(20.,15.)), max(abs(cx)-2.6-mouth, max(13.-p.y,p.y-46.)));
+  float road=abs(p.y-${ROAD}.)-4.2;
   float edge=(nf.b-.5)*.7+(nz.b-.5)*.5, sd=min(lot,road)+edge;
   float pave=smoothstep(.12,-.12,sd);
   vec3 a1=texture2D(tA,p/3.4).rgb, a2=texture2D(tA,vec2(p.y,-p.x)/9.1).rgb;
   vec3 alb=mix(a1,a2,.35)*.85*(.7+.6*nz.g);
-  vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.42,.47,.36)*(.6+.7*nz.b);
+  vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.40,.54,.30)*(.6+.7*nz.b);
   // paint, worn by the grain of the asphalt
   float wear=smoothstep(.12,.42,a1.g+nf.b*.35-.12), pt=0., yl=0.;
-  if(road<0.){ yl=line(abs(p.y-30.)-.14,.055); pt=line(abs(p.y-30.)-3.75,.06); }
-  if(p.y>-13.6&&p.y<-8.4&&abs(p.x)<8.4) pt=max(pt,line(mod(p.x+1.4,2.8)-1.4,.05));
-  if(p.y<2.7&&p.y>2.55&&abs(p.x)<7.5) yl=max(yl,.0);
+  if(road<0.){ yl=line(abs(p.y-${ROAD}.)-.14,.055); pt=line(abs(p.y-${ROAD}.)-3.75,.06); }
+  if(p.y>1.4&&p.y<6.6&&p.x>1.2&&p.x<16.) pt=max(pt,line(mod(p.x-1.6+1.6,3.2)-1.6,.05));
   alb=mix(alb,vec3(.62),pt*wear*.8); alb=mix(alb,vec3(.62,.42,.07),yl*wear*.85);
-  float oil=smoothstep(.55,.8,nz.a)*smoothstep(3.8,1.,abs(abs(p.y)-2.6))*step(abs(p.x),8.); alb*=1.-.45*oil;
+  float oil=smoothstep(.55,.8,nz.a)*smoothstep(3.,.5,abs(p.y-4.))*step(0.,p.x); alb*=1.-.45*oil;
   alb=mix(soil,alb,pave);
   // how wet it is: the middle of the forecourt stays half dry
   vec3 fall=vec3(uDir.x*ws*.8,-8.5,uDir.y*ws*.8);
@@ -73,12 +73,11 @@ void main(){
     R+=min(textureLod(tRefl,clamp(u,.002,.998),lod*.62).rgb,vec3(9.))*w; tw+=w; } R/=tw;
   float nv=clamp(dot(Nn,V),.02,1.); float F=.025+.975*pow(1.-nv,5.); F=min(F,.72);
   // light
-  vec2 ec=abs(p)-vec2(${'8.'},${'4.5'}); float sky=mix(.30,1.,smoothstep(-3.5,2.5,max(ec.x,ec.y)));
-  sky*=mix(.45,1.,smoothstep(-15.,-11.,p.y)+step(9.5,abs(p.x)));
+  float sky=mix(.28,1.,smoothstep(-2.6,2.2,box(p,vec2(-13.8,-9.9),vec2(2.4,.6))))*mix(.4,1.,smoothstep(3.6,7.5,length(p-TC)));
   vec3 E=mix(uZen,uAmb,.35)*sky, S=vec3(0.), l;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
-  // soft shadow where the islands and the car meet the ground
-  E*=.45+.55*smoothstep(0.,.45,min(box(p,vec2(-7.1,-.6),vec2(-1.9,.6)),box(p,vec2(1.9,-.6),vec2(7.1,.6))));
+  // soft shadow under the car
+  { vec2 k=p-vec2(6.4,4.1); k=vec2(k.x*.921+k.y*.389,k.y*.921-k.x*.389); E*=.3+.7*smoothstep(-.35,.5,box(k,vec2(-.8,-2.1),vec2(.8,2.1))); }
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks

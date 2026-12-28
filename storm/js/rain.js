@@ -1,6 +1,6 @@
 // Everything that is water in the air near you, plus the leaves the wind picks up. All of it moves on the GPU.
 import * as THREE from 'three';
-import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, DEPTH_GLSL, CANOPY } from './weather.js';
+import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, DEPTH_GLSL, TOWER, PORCH } from './weather.js';
 
 const quad = (n, seeds = 4) => {
   const g = new THREE.InstancedBufferGeometry();
@@ -75,7 +75,7 @@ void main(){ if(sceneDist(gl_FragCoord.xy/uRes)<vZ) discard; float a=0.,t=vT;
 void main(){ float L=70.; vec2 q=(fract(aS.xy+uSo*(1.))-.5)*L+cameraPosition.xz; float g=gustAt(q);
   vec3 p=vec3(q.x,0.,q.y); float d=distance(p,cameraPosition);
   float a=smoothstep(.45,1.1,g+.25*aS.z-.1)*uMist*uRain*smoothstep(L*.5,L*.32,length(q-cameraPosition.xz))*smoothstep(1.5,6.,d);
-  a*=.35+.65*openSky(vec3(p.x,.3,p.z),vec3(uDir.x*9.,-8.5,uDir.y*9.),1.5);
+  a*=openSky(vec3(p.x,.3,p.z),vec3(uDir.x*9.,-8.5,uDir.y*9.),1.2);
   if(a<.01){ gl_Position=vec4(0.,0.,-9.,1.); vA=0.; return; }
   vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]); float along=dot(rt.xz,uDir);
   float w=1.6+4.2*abs(along)+aS.z*2., h=(.35+.75*aS.w)*(.7+.6*g);
@@ -87,15 +87,15 @@ void main(){ float s=clamp((sceneDist(gl_FragCoord.xy/uRes)-vZ)/.7,0.,1.); if(s<
   float n=texture2D(tNoise,vN*vec2(.55,1.)).b*.6+texture2D(tNoise,vN*vec2(1.7,2.6)+.3).b*.4;
   float x=1.-vU.x*vU.x, a=vA*s*x*x*smoothstep(1.,.05,vU.y)*smoothstep(0.,.06,vU.y)*smoothstep(.34,.72,n)*.42; if(a<.003) discard; gl_FragColor=vec4(vC*a,a*.9); }`);
 
-  // Water running off the canopy edge, swept sideways when a gust hits it
-  add(quad(2600), {}, `attribute vec4 aS; ${ALL}${STREAK_VS}
-void main(){ float id=floor(aS.x*150.), h=fract(sin(id*91.3)*4758.5), b=fract(sin(id*17.7)*9631.1);
-  vec2 H=vec2(${CANOPY.hx}.,${CANOPY.hz.toFixed(1)}); float s=h*(4.*H.x+4.*H.y); vec2 e;
-  if(s<2.*H.x) e=vec2(s-H.x,H.y); else if((s-=2.*H.x)<2.*H.x) e=vec2(s-H.x,-H.y); else if((s-=2.*H.x)<2.*H.y) e=vec2(H.x,s-H.y); else e=vec2(-H.x,s-2.*H.y-H.y);
-  float t=fract(uTime*.95+aS.y)*1.02, g=gustAt(e), ws=windSpeed(g);
+  // Water running off the tower roof and the porch edge, swept sideways when a gust hits it
+  add(quad(3600), {}, `attribute vec4 aS; ${ALL}${STREAK_VS}
+void main(){ float id=floor(aS.x*170.), h=fract(sin(id*91.3)*4758.5), b=fract(sin(id*17.7)*9631.1); vec3 e; bool tower=h<.6;
+  if(tower){ float a=h/.6*6.28318, m=mod(a+.3927,.7854)-.3927; e=vec3(TC.x+sin(a)*${(TOWER.roofR + .04).toFixed(2)}/cos(m),${(TOWER.roofY + .0).toFixed(2)},TC.y+cos(a)*${(TOWER.roofR + .04).toFixed(2)}/cos(m)); }
+  else e=vec3(mix(${PORCH.x0.toFixed(2)},${PORCH.x1.toFixed(2)},(h-.6)/.4),${PORCH.h.toFixed(2)},${(PORCH.z1 + .03).toFixed(2)});
+  float D=tower?1.48:.80, t=fract(uTime/D+aS.y)*D, g=gustAt(e.xz), ws=windSpeed(g);
   vec3 v=vec3(uDir.x*ws*.55*t,-9.8*t-.4,uDir.y*ws*.55*t);
-  vec3 p=vec3(e.x,${CANOPY.h},e.y)+vec3(uDir.x*ws*.27*t*t,-4.9*t*t-.4*t,uDir.y*ws*.27*t*t)+(vec3(aS.z,0.,aS.w)-.5)*(.03+.22*t);
-  if(p.y<0.||aS.z>b*uRain*1.5){ gl_Position=vec4(0.,0.,-9.,1.); vA=0.; return; }
+  vec3 p=e+vec3(uDir.x*ws*.27*t*t,-4.9*t*t-.4*t,uDir.y*ws*.27*t*t)+(vec3(aS.z,0.,aS.w)-.5)*(.03+.22*t);
+  if(p.y<0.||indoors(p)||aS.z>b*uRain*1.5){ gl_Position=vec4(0.,0.,-9.,1.); vA=0.; return; }
   streak(p,v,.024,.007+.006*aS.w,.75); }`, STREAK_FS);
 
   const tmp = new THREE.Vector3(), so2 = new THREE.Vector2();
@@ -120,8 +120,8 @@ void main(){ float id=floor(aS.x*150.), h=fract(sin(id*91.3)*4758.5), b=fract(si
 export function makeLeaves(W, map) {
   const g = quad(130), off = { value: new THREE.Vector2() }, acc = new THREE.Vector2();
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uO: off, map: { value: map } },
-    vertexShader: `attribute vec4 aS; uniform vec2 uO; varying vec2 vU; varying vec3 vC; ${GUST_GLSL}${LIGHT_GLSL}
-void main(){ float L=60.; vec2 q=(fract(aS.xy+uO*(.75+.0*aS.z))-.5)*L+cameraPosition.xz; float g=gustAt(q), t=uTime*(5.+6.*aS.w)+aS.z*40.;
+    vertexShader: `attribute vec4 aS; uniform vec2 uO; varying vec2 vU; varying vec3 vC; ${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}
+void main(){ float L=60.; vec2 q=(fract(aS.xy+uO*(.75+.0*aS.z))-.5)*L+cameraPosition.xz; if(length(q-TC)<4.6||abs(q.x-(${((PORCH.x0+PORCH.x1)/2).toFixed(1)}))<8.2&&abs(q.y+4.7)<5.4){ gl_Position=vec4(0.,0.,-9.,1.); return; } float g=gustAt(q), t=uTime*(5.+6.*aS.w)+aS.z*40.;
   float air=step(.4,aS.w)*(.25+1.7*aS.z*aS.z)*smoothstep(.35,1.,g); float hop=abs(sin(t*.31))*air;
   vec3 a=normalize(vec3(sin(t*.7),cos(t*.9)*air,cos(t*.6))), b=normalize(cross(a,vec3(.3,1.,sin(t)*air+.01)));
   vec3 p=vec3(q.x,.02+hop,q.y)+(a*position.x+b*(position.y*2.-1.))*(.035+.03*aS.z); p.xz+=vec2(sin(t*.23),cos(t*.19))*.4;
