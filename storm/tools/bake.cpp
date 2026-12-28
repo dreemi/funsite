@@ -1,5 +1,5 @@
 // Traces the light grids used by js/gi.js.   g++ -O3 -march=native -ffast-math -fopenmp bake.cpp -o bake
-// ./bake tris.bin outdir cx cy cz      tris.bin: float32 x 12 per triangle (three corners, then linear rgb albedo)
+// ./bake tris.bin outdir cx cy cz [x y z brightness of a second candle]      tris.bin: float32 x 12 per triangle (three corners, then linear rgb albedo)
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -24,7 +24,7 @@ static V cosd(V n,R&r){float a=6.2831853f*r.f(),u=r.f(),s=sqrtf(u);V t1=norm(fab
 static uint16_t half(float f){if(f!=f)f=0;union{float f;uint32_t i;}u={f};uint32_t s=(u.i>>16)&0x8000;int e=((u.i>>23)&255)-112;uint32_t m=(u.i>>13)&1023;if(e<=0)return s;if(e>30)return s|0x7bff;return s|(e<<10)|m;}
 static bool inside(V p){float x=fabsf(p.x),z=fabsf(p.z+6),a=std::max({x,z,(x+z)*.70710678f});if(p.y<10.14f&&a<3.72f+.6f*std::min(1.f,std::max(0.f,(p.y-7.72f)/2.4f)))return true;return p.y<2.96f&&p.x>-13.24f&&p.x<-2.6f&&p.z>-9.24f&&p.z<-3.16f;}
 int main(int c,char**v){FILE*f=fopen(v[1],"rb");float q[12];while(fread(q,4,12,f)==12){V a={q[0],q[1],q[2]},b={q[3],q[4],q[5]},d={q[6],q[7],q[8]};T k;k.a=a;k.e1=b-a;k.e2=d-a;V n=cross(k.e1,k.e2);if(dot(n,n)<1e-16f)continue;k.n=norm(n);k.alb=std::min(.8f,.3f*q[9]+.59f*q[10]+.11f*q[11]);t.push_back(k);}fclose(f);
-  bn.reserve(t.size()*2+8);bn.push_back({});build(0,0,t.size());printf("%zu triangles\n",t.size());V cp={(float)atof(v[3]),(float)atof(v[4]),(float)atof(v[5])};
+  bn.reserve(t.size()*2+8);bn.push_back({});build(0,0,t.size());printf("%zu triangles\n",t.size());V cp={(float)atof(v[3]),(float)atof(v[4]),(float)atof(v[5])}; V cp2=cp; float w2=0; if(c>9){cp2={(float)atof(v[6]),(float)atof(v[7]),(float)atof(v[8])};w2=atof(v[9]);}
   {R r{77};double e=0;for(int i=0;i<400000;i++)e+=sky(cosd({0,1,0},r));SK=400000/e;}                    // open ground gets exactly 1
   double op[4]={0};{R r{5};for(int i=0;i<400000;i++){float z=2*r.f()-1,a=6.2831853f*r.f(),s=sqrtf(1-z*z);V d={s*cosf(a),z,s*sinf(a)};float L=sky(d);op[0]+=L;op[1]+=L*d.x;op[2]+=L*d.y;op[3]+=L*d.z;}for(double&x:op)x/=400000;}
   for(int g=0;g<2;g++){V lo=g?V{-4.8f,0,-10.8f}:V{-15.5f,0,-11.5f},sz=g?V{9.6f,10.6f,9.6f}:V{26.f,11.6f,15.f};float st=g?.30f:.26f;int X=sz.x/st+1,Y=sz.y/st+1,Z=sz.z/st+1,M=X*Y*Z,RN=g?320:288;std::vector<float>o(M*4);
@@ -35,7 +35,7 @@ int main(int c,char**v){FILE*f=fopen(v[1],"rb");float q[12];while(fread(q,4,12,f
       for(int k=0;k<RN;k++){float zz=1-2*(k+.5f)/RN,a=2.399963f*k+ro*6.28f,q2=sqrtf(1-zz*zz);V d={q2*cosf(a),zz,q2*sinf(a)},d0=d,o2=p;float th=1,L=0;
         for(int b=0;b<5;b++){float tm=1e6;int h=hit(o2,d,tm,false);float gt=d.y<-1e-5f?-o2.y/d.y:1e9f;V n;float al;
           if(h>=0&&tm<gt){n=t[h].n;if(b==0&&dot(n,d)>0&&tm<1.2f)back++;if(dot(n,d)>0)n=n*-1.f;al=t[h].alb;}else if(gt<400){tm=gt;n={0,1,0};al=.07f;}else{if(!g)L+=th*sky(d);break;}
-          V w=o2+d*tm+n*2e-3f;th*=al;if(g){V l=cp-w;float D=dot(l,l),dl=sqrtf(D);l=l*(1/dl);float co=dot(l,n);if(co>0){float t2=dl-.03f;if(hit(w,l,t2,true)<0)L+=th*co/(3.14159265f*std::max(D,.02f));}}
+          V w=o2+d*tm+n*2e-3f;th*=al;if(g)for(int q=0;q<(w2>0?2:1);q++){V l=(q?cp2:cp)-w;float D=dot(l,l),dl=sqrtf(D);l=l*(1/dl);float co=dot(l,n);if(co>0){float t2=dl-.03f;if(hit(w,l,t2,true)<0)L+=(q?w2:1.f)*th*co/(3.14159265f*std::max(D,.02f));}}
           if(b>1){float pr=std::min(.9f,al+.15f);if(r.f()>pr)break;th/=pr;}o2=w;d=cosd(n,r);}
         s[0]+=L;s[1]+=L*d0.x;s[2]+=L*d0.y;s[3]+=L*d0.z;}
       for(int k=0;k<4;k++)o[i*4+k]=s[k]/RN;bad[i]=back>RN*.30;}

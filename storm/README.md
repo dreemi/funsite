@@ -1,6 +1,6 @@
 # Storm engine
 
-A first-person weather simulator in three.js. Version 1 does one thing: hard rain that arrives in walls of wind, at an old weather station beside a highway. One candle is lit. You can climb the tower and watch the weather come in.
+A first-person weather simulator in three.js. Version 1 does one thing: hard rain that arrives in walls of wind, at an old weather station beside a highway. Two candles are lit. You can climb the tower and watch the weather come in.
 
 One noise map slides downwind across the world. The rain, mist, ground spray, puddle ripples, grass, trees, radar scope, camera and sound all read that same map, so a gust you see crossing the field is the gust that hits you.
 

@@ -18,7 +18,8 @@ uniform float uLift;
 float lift(float e){ return uLift*pow(max(e,0.),.55); }
 float skyE(vec3 p, vec3 n){ vec4 s=skySH(p,n); return lift(max(s.x+2.*dot(s.yzw,n),s.x*.12)); }
 float candleE(vec3 p, vec3 n){ if(!inRoom(p+n*.12)) return 0.; vec3 q=(p+n*.20-uC0)/uC1; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 0.;
-  vec4 s=texture(tCandleGI,q); return 1.0*pow(max(s.x+2.*dot(s.yzw,n),s.x*.12),.62); }
+  vec3 fe=min(q,1.-q)*uC1; float ed=smoothstep(0.,1.,min(fe.x,fe.z));                  // fades out into the office wing
+  vec4 s=texture(tCandleGI,q)*ed; return 1.0*pow(max(s.x+2.*dot(s.yzw,n),s.x*.12),.62); }
 `;
 export const TOP_GLSL = /* glsl */`
 uniform sampler2D tTop; uniform vec4 uTopBox; uniform float uTopH;

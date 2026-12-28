@@ -86,7 +86,7 @@ async function boot(kept) {
     camera.updateMatrixWorld();
     const ind = menu < .3 && indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
-    W.inCab = ind && me.fl > 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
+    W.inCab = ind && me.fl > 6; W.inHall = ind && me.fl < 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
     if (menu > 0) {
       const sp = calm ? 9 : 1 / 7; menu = menuTo > menu ? Math.min(1, menu + dt * sp * 1.8) : Math.max(0, menu - dt * sp); const e = menu * menu * menu * (menu * (menu * 6 - 15) + 10), dr = calm ? 0 : 1;
       shot.v.copy(shot.p); shot.v.x += dr * .55 * Math.sin(t * .061); shot.v.y += dr * .10 * Math.sin(t * .13); shot.v.z += dr * .4 * Math.sin(t * .047 + 1); shot.m.lookAt(shot.v, shot.at, camera.up); shot.q.setFromRotationMatrix(shot.m);

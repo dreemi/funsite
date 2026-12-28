@@ -128,10 +128,12 @@ export function buildStation(W, tex, glb, kit) {
   prop('painted_wooden_chair_02', T.x - .15, T.deck, tz - .78, .15); solid(-.4, tz - 1.0, .12, tz - .5, 2);
   prop('binder_notebook', T.x - .12, ty, tz - .16, PI + .1); prop('seadogs_compass', T.x + .22, ty, tz - .2, 2.6); prop('binoculars', T.x + .12, ty, tz + .2, 1.0);
   prop('wooden_crate_01', T.x + 2.0, T.deck, T.z - 2.0, PI * .75); solid(1.6, T.z - 2.4, 2.4, T.z - 1.6, 2); prop('vintage_suitcase', T.x + 2.35, T.deck, T.z + 1.9, .8, .9); solid(1.9, T.z + 1.5, 2.8, T.z + 2.3, 2);
-  const sx = T.x - .30, sy = ty, szz = tz + .16, scopeBox = prop('vintage_spacecraft_instrument', sx, sy, szz, PI), sb = new THREE.Box3().setFromObject(scopeBox), st = sb.isEmpty() ? ty : ty + .247;
-  const cx = sx + .09, cz = szz + .01, can = prop('wooden_candlestick', cx, st, cz, 0), cb = new THREE.Box3().setFromObject(can), top = cb.isEmpty() ? st + .22 : cb.max.y;
-  can.userData.noShadow = true; const flame = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffab48').multiplyScalar(3.2) })); flame.position.set(cx, top + .010, cz); scene.add(flame);
-  updates.push(() => flame.scale.set(1, .75 + .4 * W.flick, 1));
+  const sx = T.x - .30, sy = ty, szz = tz + .16, scopeBox = prop('vintage_spacecraft_instrument', sx, sy, szz, PI);
+  // two candles: one on the far left corner of the desk up here, a dimmer one on a stool by the foot of the stairs
+  const candleAt = (x, y, z) => { const c = prop('wooden_candlestick', x, y, z, 0), b = new THREE.Box3().setFromObject(c), tp = b.isEmpty() ? y + .22 : b.max.y; c.userData.noShadow = true;
+    const f = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffab48').multiplyScalar(3.2) })); f.position.set(x, tp + .010, z); scene.add(f); updates.push(() => f.scale.set(1, .75 + .4 * W.flick, 1)); return tp; };
+  const cx = T.x + .46, cz = tz + .22, top = candleAt(cx, ty, cz), hx = T.x + .74, hz = T.z + 1.28, stool = prop('metal_stool_01', hx, .04, hz, .4, .8), hb = new THREE.Box3().setFromObject(stool); solid(hx - .16, hz - .16, hx + .16, hz + .16);
+  const topB = candleAt(hx, hb.isEmpty() ? .75 : hb.max.y - .004, hz);
   // the old scope: its round screen draws the real gust field around you, so you can see a squall coming
   const scope = new THREE.Mesh(new THREE.CircleGeometry(.0745, 48), new THREE.ShaderMaterial({ uniforms: W.U, vertexShader: 'varying vec2 vP; void main(){ vP=position.xy/.0745; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; varying vec2 vP; ${GUST_GLSL}
 void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)})+vec2(-vP.x,vP.y)*160.; float g=rainAt(vec3(p.x,0.,p.y),gustAt(p)); float n=texture2D(tNoise,p/31.).b; g+=(n-.5)*.16;
@@ -210,5 +212,5 @@ void main(){ vec3 C=cameraPosition-vec3(${T.x.toFixed(1)},0.,${T.z.toFixed(1)});
   // old glass is never quite flat, and has two faces, so the image wavers and doubles
   vec2 g=vec2(dot(vW.xz,normalize(vec2(-N.z,N.x))),vW.y); vec2 wv=(texture2D(tNoise,g*.33).rg-.5)*.012+(texture2D(tNoise,g*1.3+.4).rg-.5)*.0022; vec3 T1=normalize(cross(N,vec3(0.,1.,0.))); vec3 Nw=normalize(N+T1*wv.x+vec3(0.,wv.y,0.));
   vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; gl_FragColor=vec4(min(c*F*1.5,vec3(60.)),0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
-  return { water, shine, props, candle: new THREE.Vector3(cx, top + .02, cz) };
+  return { water, shine, props, candle: new THREE.Vector3(cx, top + .02, cz), candleB: new THREE.Vector3(hx, topB + .02, hz) };
 }

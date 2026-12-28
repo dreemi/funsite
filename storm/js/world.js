@@ -38,6 +38,8 @@ function boxUV(g, k) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
+const LOW = .42;                                       // the stair candle, next to the one upstairs. Baked in: retrace the light if you change it
+
 export function makeWorld(W, tex, glb) {
   const scene = new THREE.Scene(), solids = [], updates = [], far = [];
   scene.fog = new THREE.FogExp2(0, 0);                 // only used while drawing the reflection
@@ -122,16 +124,18 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3
   stems.frustumCulled = false; scene.add(stems); far.push(stems);
 
   // ---- lights shared by the built-in materials and the custom shaders
-  W.U.uLampP.value[0].set(TOWER.x + .42, 8.0, TOWER.z + 3.1); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [.30, .135, .04];   // the candle: the only light the rain can catch
+  W.U.uLampP.value[0].copy(station.candle); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [.30, .135, .04];   // the candle: the only light the rain can catch
   const cp = station.candle, lan = new THREE.PointLight('#ffb468', 1, 14, 2); lan.position.copy(cp); scene.add(lan);
   lan.castShadow = true; lan.shadow.mapSize.set(512, 512); lan.shadow.camera.near = .04; lan.shadow.bias = -.004; lan.shadow.normalBias = .012; lan.shadow.radius = 3; lan.shadow.autoUpdate = false; lan.shadow.needsUpdate = true;
+  const cq = station.candleB, low = new THREE.PointLight('#ffb468', 1, 9, 2); low.position.copy(cq); scene.add(low); low.castShadow = true; low.shadow.copy(lan.shadow); low.shadow.autoUpdate = false; low.shadow.needsUpdate = true; let tock = 0;      // just enough to find the stairs by
   const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target); bolt.target.position.set(-2, 2, -2); let tick = 0, wasSunny = false;
   bolt.castShadow = true; bolt.shadow.mapSize.set(2048, 2048); Object.assign(bolt.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 5, far: 220 }); bolt.shadow.bias = -.0006; bolt.shadow.normalBias = .04; bolt.shadow.autoUpdate = false; bolt.shadow.needsUpdate = true;
   Object.assign(W.U, { tBolt: { value: null }, uBoltM: { value: bolt.shadow.matrix }, uBoltC: { value: new THREE.Vector3() }, uBoltD: { value: new THREE.Vector3(0, 1, 0) } });
   updates.push(() => {
-    const U = W.U, k = .23 * Math.PI * W.flick * (.3 + .7 * W.lampK), t = W.time; lan.intensity = k; U.uLift.value = (1.3 + 3.1 * THREE.MathUtils.smoothstep(W.live.time, .1, .55)) * (1 - U.uClear.value) + 1.25 * U.uClear.value; U.uCandle.value.set(lan.color.r, lan.color.g, lan.color.b).multiplyScalar(k);
+    const U = W.U, k = .23 * Math.PI * W.flick * (.3 + .7 * W.lampK), t = W.time; lan.intensity = k; low.intensity = k * LOW; U.uLift.value = (1.3 + 3.1 * THREE.MathUtils.smoothstep(W.live.time, .1, .55)) * (1 - U.uClear.value) + 1.25 * U.uClear.value; U.uCandle.value.set(lan.color.r, lan.color.g, lan.color.b).multiplyScalar(k);
     // the flame leans in the draught, so the shadows in the glass room breathe with it
     if (W.inCab && !W.calmFlash && (tick = (tick + 1) % 2) === 0) { lan.position.set(cp.x + .010 * Math.sin(t * 2.3) + .004 * Math.sin(t * 11), cp.y + .006 * (W.flick - .85) * 6, cp.z + .009 * Math.sin(t * 1.7 + 1)); lan.shadow.needsUpdate = true; }
+    if (W.inHall && !W.calmFlash && (tock = (tock + 1) % 3) === 0) { low.position.set(cq.x + .009 * Math.sin(t * 1.9 + 2) + .003 * Math.sin(t * 9.7), cq.y, cq.z + .008 * Math.sin(t * 1.5)); low.shadow.needsUpdate = true; }
     // each strike throws its own shadows, from wherever it hit
     if (W.struck) { W.struck = false; bolt.shadow.needsUpdate = true; }
     const C = U.uClear.value, sunny = C > .02 && U.uFlash.value < .01, d = U.uBoltD.value.copy(sunny ? U.uSun.value : U.uFlashDir.value); if (!sunny) d.setY(.62); d.normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100);
@@ -144,7 +148,7 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y, H=.95+.75*aP.z; vec3
   // everything solid casts and receives; pale things finally have a dark side
   const skip = new Set(); scene.traverse(o => { if (o.userData.noShadow) o.traverse(c => skip.add(c)); });
   scene.traverse(o => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; giMaterial(o.material, W); const s = !o.material.transparent && !skip.has(o) && !trees.includes(o) && o !== wm; o.castShadow = s; o.receiveShadow = !o.material.transparent; });
-  return { scene, solids, grass, trees, wires: wm, lights: [lan, bolt], candle: cp, water: station.water, shine: station.shine, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
+  return { scene, solids, grass, trees, wires: wm, lights: [lan, low, bolt], candle: cp, candleB: cq, LOW, water: station.water, shine: station.shine, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
 }
 
 // Low storm cloud, two decks sliding with the wind, lit from inside by lightning
