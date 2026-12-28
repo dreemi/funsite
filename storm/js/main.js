@@ -20,7 +20,7 @@ async function boot(kept) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 
   // ---- load, with honest progress
-  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', brick_c: 'jpg', brick_n: 'jpg', leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench'];
+  const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', brick_c: 'jpg', brick_n: 'jpg', planks_c: 'jpg', planks_n: 'jpg', leaves: 'png', leaf: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Lantern_01', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01'];
   let done = 0; const total = Object.keys(TEX).length + GLB.length, tick = v => { $('bar').style.width = ++done / total * 100 + '%'; return v; };
   const tex = {}, glb = {}, tl = new THREE.TextureLoader(), gl = new GLTFLoader();
   await Promise.all([
@@ -31,6 +31,7 @@ async function boot(kept) {
 
   // ---- build
   const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
+  if (saved.look !== 2) { delete saved.time; delete saved.lightning; if (kept) delete kept.me; }          // settings from before the darker version
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
   if (typeof saved.vol === 'number') sound.vol = saved.vol;
   if (calm) W.p.lightning = W.live.lightning = 0; W.calmFlash = calm;
@@ -43,7 +44,7 @@ async function boot(kept) {
   const refreshEnv = () => { if (Math.abs(W.live.time - envT) < .02) return; envT = W.live.time; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
 
   // ---- you
-  const me = { x: 11.6, z: 11.8, y: 0, fl: 0, yaw: .56, pitch: .15, vx: 0, vz: 0, bob: 0 }, keys = new Set(), camV = new THREE.Vector3(), last = new THREE.Vector3();
+  const me = { x: 12.2, z: 13.2, y: 0, fl: 0, yaw: .50, pitch: .13, vx: 0, vz: 0, bob: 0 }, keys = new Set(), camV = new THREE.Vector3(), last = new THREE.Vector3();
   if (kept?.me) Object.assign(me, kept.me);
   const move = { x: 0, y: 0 };
   const walk = dt => {
@@ -74,6 +75,7 @@ async function boot(kept) {
     camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); camera.updateMatrixWorld();
     const ind = indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
+    const eyes = ind && me.fl < 5.5 ? 2.5 : ind ? 1.15 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
     rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
@@ -96,7 +98,7 @@ async function boot(kept) {
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls
-  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
+  const snap = () => ({ ...W.p, vol: sound.vol, quality: mode, look: 2 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
   window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, y: me.y, fl: me.fl, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
   const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = W.p[n]; $('vol').value = sound.vol; $('quality').value = mode; };
   for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { W.p[n] = +e.target.value; save(); });
@@ -114,7 +116,7 @@ async function boot(kept) {
   view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
   addEventListener('keydown', e => { if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyG') squall(); if (e.code === 'KeyB') W.beacon = !W.beacon; if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+    if (e.code === 'KeyG') squall(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 }
 const start = d => boot(d || {}).catch(e => { console.error(e); fail('The storm could not load. Reload the page to try again.'); });

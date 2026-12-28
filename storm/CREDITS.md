@@ -12,6 +12,6 @@ Everything here was released into the public domain (CC0).
 - [Thunder Crack](https://freesound.org/s/361772/) by kingsrow
 - [Distant Thunder 4](https://freesound.org/s/581125/) by Fission9
 
-**Textures and models:** [Poly Haven](https://polyhaven.com) (asphalt_02, leafy_grass, brick_4, covered_car, metal_trash_can, plastic_monobloc_chair_01, metal_office_desk, metal_stool_01, vintage_radio_transceiver, desk_lamp_arm_01, vintage_telephone_wall_clock, binoculars, painted_wooden_bench) and [ambientCG](https://ambientcg.com) (LeafSet024).
+**Textures and models:** [Poly Haven](https://polyhaven.com) (asphalt_02, leafy_grass, brick_4, weathered_planks, covered_car, metal_trash_can, plastic_monobloc_chair_01, metal_office_desk, metal_stool_01, vintage_radio_transceiver, desk_lamp_arm_01, vintage_telephone_wall_clock, binoculars, painted_wooden_bench, Lantern_01, Rockingchair_01, painted_wooden_cabinet, wooden_bookshelf_worn, Television_01) and [ambientCG](https://ambientcg.com) (LeafSet024).
 
 **Code:** [three.js](https://threejs.org), MIT licence.

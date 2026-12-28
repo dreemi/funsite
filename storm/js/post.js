@@ -34,7 +34,7 @@ void main(){
     float low=exp(-max(p.y,0.)/.55)*smoothstep(.45,1.15,g)*smoothstep(.35,.75,w2)*2.6;
     float sg=.0022+uRain*(.0045+uMist*(.062*cur*open+.030*low*open+.004*open));
     if(indoors(p)) sg=0.;
-    float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3)), l;
+    float a=1.-exp(-sg*ds); vec3 L=mix(uAmb,uZen,.12)*(.74+.62*wisp*min(g,1.3))*mix(1.,.30,smoothstep(10.,100.,t)), l;
     for(int m=0;m<LAMPS;m++){ vec3 e=lampE(m,p,l); float f=max(dot(rd,l),0.); L+=e*(.16+.55*f*f*f*f); }
     S+=T*a*L; T*=1.-a; t0=t1; }
   gl_FragColor=vec4(S,T); }`);
@@ -48,7 +48,7 @@ void main(){ gl_FragColor=vec4(s(vec2(0.))*.25+(s(vec2(1.,1.))+s(vec2(-1.,1.))+s
   const out = M({ ...U, tA: t(), tB: t(), uExp: { value: 1 } }, `uniform sampler2D tA,tB; uniform float uExp,uTime,uFlash; 
 vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; vec2 q=vUv-.5; c*=1.-dot(q,q)*.8;
-  float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(film(c),film(vec3(l))*c/max(l,1e-4),.25); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.28);
+  float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.80); c=mix(film(c),film(vec3(l))*c/max(l,1e-4),.25); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.28);
   c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
   float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5; gl_FragColor=vec4(c+n*.022*(1.-l*.5),1.); }`);
 
@@ -67,8 +67,9 @@ void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; v
       mc.copy(camera, false); const e = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), f = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
       for (const v of [e, f, u]) v.y *= -1; mc.position.copy(e); mc.up.copy(u); mc.lookAt(e.clone().add(f)); mc.updateMatrixWorld(); mc.projectionMatrix.copy(camera.projectionMatrix); mc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
       refl.matrix.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
-      const fog = world.scene.fog; fog.color.setRGB(...U.uHor.value.toArray()); fog.density = .010 + .006 * W.live.rain * W.live.mist;
-      ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; fog.density = 0;
+      const fog = world.scene.fog; fog.color.setRGB(...U.uHor.value.toArray().map(v => v * .5)); fog.density = .010 + .006 * W.live.rain * W.live.mist;
+      const near = Math.hypot(camera.position.x + 4, camera.position.z + 6) < 17; world.props.forEach(o => o.visible = false); ground.visible = world.grass.visible = false; renderer.setRenderTarget(R); renderer.render(world.scene, mc); ground.visible = world.grass.visible = true; world.props.forEach(o => o.visible = near);        // furniture is only drawn when you could see it
+      fog.density = 0;
       renderer.setRenderTarget(A); renderer.render(world.scene, camera);
       renderer.autoClear = false;
       inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
@@ -79,7 +80,7 @@ void main(){ vec3 c=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,.17)*uExp; v
       renderer.setRenderTarget(Bf); renderer.render(rainScene, camera);
       let src = Bf; mips.forEach((m, i) => { down.uniforms.tA.value = src.texture; down.uniforms.uPx.value.set(1 / src.width, 1 / src.height); down.uniforms.uFirst.value = i ? 0 : 1; run(down, m); src = m; });
       for (let i = 3; i >= 0; i--) { up.uniforms.tA.value = mips[i].texture; up.uniforms.tB.value = src.texture; up.uniforms.uPx.value.set(1 / src.width, 1 / src.height); run(up, ups[i]); src = ups[i]; }
-      out.uniforms.tA.value = Bf.texture; out.uniforms.tB.value = src.texture; out.uniforms.uExp.value = W.exposure; run(out, null);
+      out.uniforms.tA.value = Bf.texture; out.uniforms.tB.value = src.texture; out.uniforms.uExp.value = W.exposure * (W.adapt || 1); run(out, null);
     }
   };
 }

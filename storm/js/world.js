@@ -69,8 +69,8 @@ export function makeWorld(W, tex, glb) {
     a.needsUpdate = true; sg.computeVertexNormals(); });
 
   // ---- street lights
-  const post = (x, z, a, col, k) => { put(C(.07, .13, 8.6, 14), steel, x, 4.3, z); const ex = x + Math.cos(a) * .9, ez = z + Math.sin(a) * .9; put(C(.045, .045, 1.8, 10), steel, ex, 8.55, ez, -a, 0, Math.PI / 2 - .06); const hX = x + Math.cos(a) * 2, hZ = z + Math.sin(a) * 2; put(RB(.72, .13, .32, .05), dark, hX, 8.62, hZ, -a); put(plane(.5, .22), lit(col, k), hX, 8.545, hZ, -a, Math.PI / 2); put(C(.24, .28, .3, 14), curb, x, .15, z); solid(x - .25, z - .25, x + .25, z + .25); return [hX, 8.45, hZ]; };
-  const L1 = post(13.4, 2.6, 3.0, '#ffa24a', 26);
+  const post = (x, z, a, col, k) => { put(C(.07, .13, 8.6, 14), steel, x, 4.3, z); const ex = x + Math.cos(a) * .9, ez = z + Math.sin(a) * .9; put(C(.045, .045, 1.8, 10), steel, ex, 8.55, ez, -a, 0, Math.PI / 2 - .06); const hX = x + Math.cos(a) * 2, hZ = z + Math.sin(a) * 2; put(RB(.72, .13, .32, .05), dark, hX, 8.62, hZ, -a); put(plane(.5, .22), white, hX, 8.545, hZ, -a, Math.PI / 2); put(C(.24, .28, .3, 14), curb, x, .15, z); solid(x - .25, z - .25, x + .25, z + .25); return [hX, 8.45, hZ]; };
+  post(13.4, 2.6, 3.0);                                // the lot lamp is dead
 
   // ---- utility line
   const poles = [-105, -70, -35, 0, 35, 70, 105], pz = ROAD + 9.5, wires = [];
@@ -81,9 +81,10 @@ export function makeWorld(W, tex, glb) {
   for (const [mat, list] of bins) { const m = new THREE.Mesh(mergeGeometries(list), mat); scene.add(m); }
 
   // ---- your car, under its cover
-  const car = model('covered_car', 6.4, 4.1, 0), bb = new THREE.Box3().setFromObject(car), sz2 = bb.getSize(new THREE.Vector3());
-  if (!bb.isEmpty()) { car.rotation.y = (sz2.x > sz2.z ? Math.PI / 2 : 0) + .4; solid(5.0, 2.0, 7.8, 6.2); }
-  car.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(2.1); m.material.roughness = .38; windy(m.material, W, `float cg=gustAt(wp.xz); float fl=smoothstep(.15,.7,wp.y)*(.35+cg); vec3 cq=wp.xyz*3.1-vec3(uDir.x,0.,uDir.y)*uTime*9.; wp.xyz+=normalize(mat3(modelMatrix)*objectNormal)*fl*.013*(sin(cq.x+cq.y*1.7)+sin(cq.z*1.9-cq.y)+.6*sin(cq.x*2.7+cq.z*2.1));`); } });
+  // nose in beside the tower, trunk to the road
+  const car = model('covered_car', 7.6, -5.4, Math.PI), bb = new THREE.Box3().setFromObject(car);
+  if (!bb.isEmpty()) { solid(6.5, -7.8, 8.7, -3.0); }
+  car.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(3); m.material.roughness = .38; windy(m.material, W, `float cg=gustAt(wp.xz); float fl=smoothstep(.15,.7,wp.y)*(.35+cg); vec3 cq=wp.xyz*3.1-vec3(uDir.x,0.,uDir.y)*uTime*9.; wp.xyz+=normalize(mat3(modelMatrix)*objectNormal)*fl*.013*(sin(cq.x+cq.y*1.7)+sin(cq.z*1.9-cq.y)+.6*sin(cq.x*2.7+cq.z*2.1));`); } });
 
   // ---- trees: a real branch structure, leaf cards cut from scanned leaves
   const tree = seed => {
@@ -121,7 +122,7 @@ export function makeWorld(W, tex, glb) {
   for (let i = 0; i < NB;) { const a = r(), n2 = r();
     let x, z; if (a < .62) { x = -30 + r() * 68; z = -20 + r() * 63; } else if (a < .80) { x = (r() - .5) * 120; z = ROAD + 4.7 + n2 * n2 * 26; } else if (a < .92) { x = (r() < .5 ? -30 - n2 * n2 * 24 : 38 + n2 * n2 * 20); z = -22 + r() * 65; } else { x = (r() - .5) * 90; z = -20 - n2 * 18; }
     const cx = x - 13 - 1.6 * Math.sin((z - 15) * .105);
-    if ((x > -5.3 && x < 20.3 && z > 0 && z < 15.3) || (Math.abs(cx) < 2.8 + 4 * Math.max(0, Math.min(1, (z - 38) / 7)) && z > 14 && z < 46) || (x > PORCH.x0 - .1 && x < PORCH.x1 + .1 && z > PORCH.z0 && z < PORCH.z1 + .2) || Math.hypot(x - TOWER.x, z - TOWER.z) < 4.2 || Math.abs(z - ROAD) < 4.5) continue;
+    if ((x > -5.3 && x < 20.3 && z > 0 && z < 15.3) || (x > 4.6 && x < 10.4 && z > -9.6 && z < 1) || (Math.abs(cx) < 2.8 + 4 * Math.max(0, Math.min(1, (z - 38) / 7)) && z > 14 && z < 46) || (x > PORCH.x0 - .1 && x < PORCH.x1 + .1 && z > PORCH.z0 && z < PORCH.z1 + .2) || Math.hypot(x - TOWER.x, z - TOWER.z) < 4.2 || Math.abs(z - ROAD) < 4.5) continue;
     aP.set([x, z, r(), r()], i * 4); i++; }
   gg.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); gg.instanceCount = NB;
   const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 } }, vertexShader: `attribute vec4 aP; uniform float uPix; varying vec3 vC; ${GUST_GLSL}${LIGHT_GLSL}
@@ -136,22 +137,18 @@ void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(t
   grass.frustumCulled = false; scene.add(grass);
 
   // ---- lights shared by the built-in materials and the custom shaders
-  const warm = [1, .93, .80], sod = [1, .50, .16], set = (i, p, d, c, k) => { W.U.uLampP.value[i].set(...p); W.U.uLampD.value[i].set(...d); W.lampBase[i] = c.map(v => v * k); };
-  set(0, [0, 2.72, -1.2], [0, -1, 0, .02], warm, 2.7); set(1, [-8.6, 2.72, -1.2], [0, -1, 0, .02], warm, 2.7);
-  set(2, L1, [0, -1, 0, .15], sod, 30); set(3, [TOWER.x, 12.6, TOWER.z], [1, 0, 0, .90], [.80, .92, 1], 3200);         // 3 is the rotating beacon
-  set(4, [TOWER.x, 9.2, TOWER.z], [0, 1, 0, -.62], [1, .78, .48], 13); set(5, [TOWER.x, 1.9, TOWER.z + 3.4], [0, -.2, .98, .35], [1, .74, .42], 5);
-  for (const [y, k, d, o] of [[3.3, 5.5, 9, 0], [9.6, 6.5, 7, 0], [5.9, 5.5, 8, 5.3], [5.9, 3.5, 8, 5.31]]) { const l = new THREE.PointLight(o ? '#ffdcae' : '#ffdfb8', k * Math.PI, d, 1.6); l.position.set(TOWER.x + (o > 5.3 ? 3.7 : 0), y, TOWER.z + (o > 5.3 ? 3.7 : o)); scene.add(l); updates.push(() => l.intensity = k * Math.PI * (.45 + .55 * W.lampK)); }
+  W.U.uLampP.value[0].set(TOWER.x, 8.05, TOWER.z + 3.35); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [2.6, 1.22, .36];   // the lantern: the only lamp the rain can catch
+  const lan = new THREE.PointLight('#ff9f4a', 1, 11, 1.7); lan.position.set(TOWER.x, 7.98, TOWER.z + 3.25); scene.add(lan);
+  const top = new THREE.PointLight('#ff9f4a', 1, 9, 1.7); top.position.set(TOWER.x, 8.9, TOWER.z + 1.6); scene.add(top);          // its bounce off the ceiling
+  updates.push(() => { const k = Math.PI * W.flick * (.3 + .7 * W.lampK); lan.intensity = .85 * k; top.intensity = .50 * k; });
   const hemi = new THREE.HemisphereLight(0xffffff, 0x000000, Math.PI); scene.add(hemi);
-  const bulbs = W.lampBase.map((_, i) => { const p = W.U.uLampP.value[i], d = W.U.uLampD.value[i], l = i !== 4 ? new THREE.SpotLight(0xffffff, 1, 0, Math.min(1.5, Math.acos(Math.max(d.w, .03))), .7, 2) : null; if (!l) return null; l.position.copy(p); if (l.target) { l.target.position.set(p.x + d.x, p.y + d.y, p.z + d.z); scene.add(l.target); } scene.add(l); return l; });
   const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target);
   updates.push(() => {
     const U = W.U; hemi.color.setRGB(...U.uZen.value.toArray().map((v, i) => v * .5 + U.uAmb.value.toArray()[i] * .5)); hemi.groundColor.copy(hemi.color).multiplyScalar(.35);
-    const ba = W.beacon ? W.time * (W.calmFlash ? 0 : 1.05) : 0; U.uLampD.value[3].set(Math.cos(ba), -.035, Math.sin(ba), .90); if (!W.beacon) U.uLampC.value[3].set(0, 0, 0); bulbs[3].target.position.set(TOWER.x + Math.cos(ba) * 10, 12.25, TOWER.z + Math.sin(ba) * 10);
-    bulbs.forEach((l, i) => { if (!l) return; const c = U.uLampC.value[i]; l.color.setRGB(c.x, c.y, c.z); l.intensity = Math.PI; });
     bolt.position.copy(U.uFlashDir.value).multiplyScalar(100).setY(60); bolt.intensity = U.uFlash.value * 1.6;
     glow.forEach(([m, c]) => m.color.copy(c).multiplyScalar(.35 + .65 * W.lampK));
   });
-  return { scene, solids, grass, water: station.water, update: dt => updates.forEach(f => f(dt)) };
+  return { scene, solids, grass, water: station.water, props: station.props, update: dt => updates.forEach(f => f(dt)) };
 }
 
 // Low storm cloud, two decks sliding with the wind, lit from inside by lightning
@@ -163,7 +160,7 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec2 p=windUV(d.xz)/(y+.
   float n1=texture2D(tNoise,p*.055-vec2(a,0.)).a; vec2 w=vec2(n1-.5)*.09; float n2=texture2D(tNoise,p*.13+w-vec2(a*1.9,0.)).b, n3=texture2D(tNoise,p*.36+w*2.-vec2(a*3.1,.02)).b;
   float c=n1*.50+n2*.33+n3*.17; float k=smoothstep(.28,.72,c); vec3 lo=uZen*.55, hi=mix(uZen,uHor,.55)*1.12; vec3 col=mix(hi,lo,k);
   float scud=smoothstep(.56,.75,texture2D(tNoise,p*.21-vec2(a*4.6,.1)).b*.7+n3*.3); col=mix(col,uZen*.42,scud*.55);
-  col=mix(col,uHor,exp(-y*7.5)); float t=max(dot(d,uFlashDir),0.); col+=uFlash*vec3(.62,.72,1.)*(.10+1.5*pow(t,7.))*(.35+k*.9)*(.35+uHor.g*1.5);
+  col=mix(col,uHor*.34,exp(-y*5.)); float t=max(dot(d,uFlashDir),0.); col+=uFlash*vec3(.62,.72,1.)*(.10+1.5*pow(t,7.))*(.35+k*.9)*(.35+uHor.g*1.5);
   gl_FragColor=vec4(col,1.); }` }));
   m.frustumCulled = false; m.renderOrder = -10; return m;
 }

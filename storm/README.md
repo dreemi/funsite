@@ -1,6 +1,6 @@
 # Storm engine
 
-A first-person weather simulator in three.js. Version 1 does one thing: hard rain that arrives in walls of wind, at an old weather station beside a highway. You can climb the tower and watch it come in.
+A first-person weather simulator in three.js. Version 1 does one thing: hard rain that arrives in walls of wind, at an old weather station beside a highway. One lantern is lit. You can climb the tower and watch the weather come in.
 
 One noise map slides downwind across the world. The rain, mist, ground spray, puddle ripples, grass, trees, windsock, wind dial, radar scope, camera and sound all read that same map, so a gust you see crossing the field is the gust that hits you.
 
@@ -17,4 +17,4 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 
 **Run it:** serve the repository folder (`python3 -m http.server`) and open `/storm/`. There is no build step.
 
-**Keys:** WASD walk, Shift run, G squall, L lightning, B beacon, T tune, H hide.
+**Keys:** WASD walk, Shift run, G squall, L lightning, T tune, H hide.

@@ -28,7 +28,7 @@ void main(){
   vec4 nz=texture2D(tNoise,p/19.), nf=texture2D(tNoise,p/4.3);
   // what is paved
   float cx=p.x-13.-1.6*sin((p.y-15.)*.105), mouth=smoothstep(38.,45.,p.y)*4.;         // the drive bends a little and opens at the road
-  float lot=min(box(p,vec2(-5.,.2),vec2(20.,15.)), max(abs(cx)-2.6-mouth, max(13.-p.y,p.y-46.)));
+  float lot=min(min(box(p,vec2(-5.,.2),vec2(20.,15.)),box(p,vec2(4.9,-9.3),vec2(10.1,1.5))), max(abs(cx)-2.6-mouth, max(13.-p.y,p.y-46.)));
   float road=abs(p.y-${ROAD}.)-4.2;
   float edge=(nf.b-.5)*.7+(nz.b-.5)*.5, sd=min(lot,road)+edge;
   float pave=smoothstep(.12,-.12,sd);
@@ -38,7 +38,6 @@ void main(){
   // paint, worn by the grain of the asphalt
   float wear=smoothstep(.12,.42,a1.g+nf.b*.35-.12), pt=0., yl=0.;
   if(road<0.){ yl=line(abs(p.y-${ROAD}.)-.14,.055); pt=line(abs(p.y-${ROAD}.)-3.75,.06); }
-  if(p.y>1.4&&p.y<6.6&&p.x>1.2&&p.x<16.) pt=max(pt,line(mod(p.x-1.6+1.6,3.2)-1.6,.05));
   alb=mix(alb,vec3(.62),pt*wear*.8); alb=mix(alb,vec3(.62,.42,.07),yl*wear*.85);
   float oil=smoothstep(.55,.8,nz.a)*smoothstep(3.,.5,abs(p.y-4.))*step(0.,p.x); alb*=1.-.45*oil;
   alb=mix(soil,alb,pave);
@@ -77,7 +76,7 @@ void main(){
   vec3 E=mix(uZen,uAmb,.35)*sky, S=vec3(0.), l;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
   // soft shadow under the car
-  { vec2 k=p-vec2(6.4,4.1); k=vec2(k.x*.921+k.y*.389,k.y*.921-k.x*.389); E*=.3+.7*smoothstep(-.35,.5,box(k,vec2(-.8,-2.1),vec2(.8,2.1))); }
+  { vec2 k=p-vec2(7.6,-5.4); E*=.3+.7*smoothstep(-.35,.5,box(k,vec2(-.8,-2.1),vec2(.8,2.1))); }
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks

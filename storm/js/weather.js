@@ -10,7 +10,7 @@ export const WING = { x0: -13.4, x1: -3.78, z0: -9.4, z1: -3, h: 3.1 };
 export const PORCH = { x0: -13.8, x1: 2.4, z0: -9.9, z1: .6, h: 2.85 };
 export const ROAD = 48;
 const F = v => v.toFixed(3);
-export const LAMPS = 6;
+export const LAMPS = 1;
 
 const N = 256;
 function noiseMap() {
@@ -76,10 +76,10 @@ vec3 dropLight(vec3 p, vec3 ray){
 `;
 export const SHELTER_GLSL = /* glsl */`
 #define TC vec2(${F(TOWER.x)},${F(TOWER.z)})
-bool indoors(vec3 p){ return p.y<${F(TOWER.roofY)} && length(p.xz-TC)<${F(TOWER.r)}+.6*clamp((p.y-7.72)/2.4,0.,1.); }
+bool indoors(vec3 p){ return (p.y<${F(WING.h)}&&p.x>${F(WING.x0)}&&p.x<-2.6&&p.z>${F(WING.z0)}&&p.z<${F(WING.z1)}) || p.y<${F(TOWER.roofY)} && length(p.xz-TC)<${F(TOWER.r)}+.6*clamp((p.y-7.72)/2.4,0.,1.); }
 // Can a drop moving at v reach p, or does the tower, its gallery, its roof or the porch stop it first?
 float openSky(vec3 p, vec3 v, float soft){
-  float k=1., dy=max(-v.y,.1); vec2 c=p.xz-TC;
+  if(indoors(p)) return 0.; float k=1., dy=max(-v.y,.1); vec2 c=p.xz-TC;
   if(p.y<${F(TOWER.roofY)}){
     vec2 d=-v.xz*(${F(TOWER.roofY)}-p.y)/dy;                      // back along the path, up to roof height
     k*=smoothstep(-soft,soft*.2+.001,length(c+d)-${F(TOWER.roofR)});
@@ -115,7 +115,7 @@ export class Weather {
     };
     this.lampBase = arr(() => [0, 0, 0]);
     this.time = 0; this.exposure = 1; this.lampK = 1; this.nextFront = 9;
-    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.beacon = true;
+    this.flash = 0; this.pulses = []; this.nextBolt = 7; this.onBolt = null; this.calmFlash = false; this.flick = 1;
   }
   tex(ch, u, v) {
     u = (u - Math.floor(u)) * N - .5; v = (v - Math.floor(v)) * N - .5;
@@ -156,17 +156,18 @@ export class Weather {
     const x = L.time * 2, A = TIMES[x < 1 ? 0 : 1], B = TIMES[x < 1 ? 1 : 2], m = x < 1 ? x : x - 1;
     const mix = (p, q) => p.map((v, i) => Math.exp(Math.log(v) * (1 - m) + Math.log(q[i]) * m));
     this.exposure = A.exposure + (B.exposure - A.exposure) * m; this.lampK = A.lamp + (B.lamp - A.lamp) * m;
+    const q = this.time; this.flick = this.calmFlash ? 1 : .84 + .09 * Math.sin(q * 7.3) * Math.sin(q * 2.1) + .06 * Math.sin(q * 17.9 + 1) + .05 * Math.sin(q * 31 + 2);
     // lightning
     if (L.lightning > .02 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 7 + Math.random() * 14; this.strike(cam); }
     let f = 0;
     this.pulses = this.pulses.filter(q => { q[0] -= dt; if (q[0] <= 0) f = Math.max(f, q[1]); return q[0] > 0; });
     this.flash = Math.max(this.flash * Math.exp(-dt * 11), f);
     const F = this.calmFlash ? 0 : this.flash; U.uFlash.value = F;
-    const day = 1 - L.time, fl = F * (.22 + .5 * day);
+    const day = 1 - L.time, fl = F * (.13 + .5 * day);
     const hz = mix(A.horizon, B.horizon), zn = mix(A.zenith, B.zenith);
     U.uHor.value.fromArray(hz);
     U.uAmb.value.set(hz[0] + fl * .8, hz[1] + fl * .9, hz[2] + fl * 1.1);
     U.uZen.value.set(zn[0] + fl * .7, zn[1] + fl * .8, zn[2] + fl);
-    this.lampBase.forEach((c, i) => U.uLampC.value[i].fromArray(c).multiplyScalar(this.lampK));
+    this.lampBase.forEach((c, i) => U.uLampC.value[i].fromArray(c).multiplyScalar(this.lampK * this.flick));
   }
 }
