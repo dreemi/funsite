@@ -8,6 +8,7 @@ import { makeRain, makeLeaves } from './rain.js';
 import { makeWorld, makeSky } from './world.js';
 import { makePost } from './post.js';
 import { Sound } from './audio.js';
+import { loadGI, bakeTop } from './gi.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY = 'storm-settings', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -37,9 +38,10 @@ async function boot(kept) {
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
   if (typeof saved.vol === 'number') sound.vol = saved.vol;
   if (calm) W.p.lightning = W.live.lightning = 0; W.calmFlash = calm;
+  await loadGI(W); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(64, 1, .08, 900);
   const post = makePost(renderer, W), world = makeWorld(W, tex, glb), ground = makeGround(W, tex, post.refl), rain = makeRain(W), leaves = makeLeaves(W, tex.leaf);
-  world.scene.add(ground, leaves, makeSky(W));
+  const skyDome = makeSky(W); world.scene.add(ground, leaves, skyDome); bakeTop(renderer, world, [ground, leaves, skyDome, world.grass, world.wires, ...world.trees]);
 
   // a small sky-only environment so wet metal and paint have something to reflect
   const env = new THREE.Scene(); env.add(makeSky(W)); const pm = new THREE.PMREMGenerator(renderer); let envT = -1, envRT;
@@ -65,7 +67,7 @@ async function boot(kept) {
   let detail = 1, scale = 1, avg = 14, held = 0, mode = saved.quality || 'auto';
   const cap = () => Math.min(devicePixelRatio || 1, 1.5);
   const resize = () => { const w = innerWidth, h = innerHeight, r = Math.min(cap() * scale, 2200 / Math.max(w, 1)); renderer.setPixelRatio(1); renderer.setSize(Math.max(2, w * r | 0), Math.max(2, h * r | 0), false); post.size(Math.max(2, w * r | 0), Math.max(2, h * r | 0)); camera.aspect = w / h; camera.fov = w < h ? 78 : 60; camera.updateProjectionMatrix(); };
-  const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 150000 * detail | 0; resize(); };
+  const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 150000 * detail | 0; post.ao = m !== 'low'; resize(); };
   addEventListener('resize', resize); quality(mode); refreshEnv();
   const eye = { x: 0, y: 0, z: 0, fov: 1 };
   let gLocal = .5, cover = 0, inside = 0; rain.scene.add(world.water); W.nextFront = 3;
@@ -77,7 +79,7 @@ async function boot(kept) {
     camera.rotation.set(me.pitch + k * .0035 * buf(5.1, 8.7), me.yaw + k * .003 * buf(4.3, 7.1), k * .006 * buf(1.7, 5.9), 'YXZ'); camera.updateMatrixWorld();
     const ind = indoors(me.x, me.y + 1.6, me.z), pr = Math.min(me.x - PORCH.x0, PORCH.x1 - me.x, PORCH.z1 - me.z, me.z - PORCH.z0), want = ind ? 1 : me.fl > 5 ? .3 : Math.max(0, Math.min(.75, pr / 1.6 + .2));
     cover += (want - cover) * Math.min(1, dt * 4); inside += (ind - inside) * Math.min(1, dt * 4);
-    const eyes = ind && me.fl < 5.5 ? 3.5 : ind ? 2.1 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
+    W.inCab = ind && me.fl > 6; const eyes = ind && me.fl < 5.5 ? 3.9 : ind ? 1.9 : 1; W.adapt = (W.adapt || 1) + (eyes - (W.adapt || 1)) * (1 - Math.exp(-dt * 1.1));      // your eyes adjust to the dark rooms, slowly
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
     rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
@@ -96,7 +98,7 @@ async function boot(kept) {
     }
     if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); }
   };
-  window.storm = { W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+  window.storm = { THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls

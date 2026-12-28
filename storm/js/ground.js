@@ -1,5 +1,6 @@
 // Wet asphalt, puddles, the road and the soil: one flat plane, one shader, a true mirrored reflection.
 import * as THREE from 'three';
+import { GI_GLSL, TOP_GLSL } from './gi.js';
 import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
 export function makeGround(W, tex, refl) {
@@ -8,8 +9,10 @@ export function makeGround(W, tex, refl) {
     vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */`
 precision highp float; varying vec3 vW;
+#include <packing>
+uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD; uniform float uFlash;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
-${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}
+${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 vec2 h22(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 // expanding rings where drops land in standing water
@@ -43,7 +46,7 @@ void main(){
   alb=mix(soil,alb,pave);
   // how wet it is: the middle of the forecourt stays half dry
   vec3 fall=vec3(uDir.x*ws*.8,-8.5,uDir.y*ws*.8);
-  float open=openSky(vec3(p.x,.02,p.y),fall,1.6);
+  float open=openSky(vec3(p.x,.02,p.y),fall,1.6)*underSky(vec3(p.x-uDir.x*.15,.05,p.y-uDir.y*.15));
   float drift=max(open,smoothstep(.62,.35,nz.a+.15*nf.a)*.55);
   float wet=mix(.12,1.,drift)*smoothstep(0.,.25,uRain+.1);
   float h=nz.a*.62+nf.a*.3+(a1.g-.2)*.3;
@@ -72,11 +75,11 @@ void main(){
     R+=min(textureLod(tRefl,clamp(u,.002,.998),lod*.62).rgb,vec3(9.))*w; tw+=w; } R/=tw;
   float nv=clamp(dot(Nn,V),.02,1.); float F=.025+.975*pow(1.-nv,5.); F=min(F,.72);
   // light
-  float sky=mix(.28,1.,smoothstep(-2.6,2.2,box(p,vec2(-13.8,-9.9),vec2(2.4,.6))))*mix(.4,1.,smoothstep(3.6,7.5,length(p-TC)));
+float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   vec3 E=mix(uZen,uAmb,.35)*sky, S=vec3(0.), l;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
-  // soft shadow under the car
-  { vec2 k=p-vec2(7.6,-5.4); E*=.3+.7*smoothstep(-.35,.5,box(k,vec2(-.8,-2.1),vec2(.8,2.1))); }
+  E+=uCandle*candleE(vec3(p.x,.03,p.y),vec3(0.,1.,0.));
+  if(uFlash>.002){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
   vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks

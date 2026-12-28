@@ -36,14 +36,11 @@ export const indoors = (x, y, z) => (Math.hypot(x - T.x, z - T.z) < 4 && y < T.r
 
 export function buildStation(W, tex, glb, kit) {
   const { put, std, canvasTex, FONT, B, plane, solid, scene, updates, model } = kit;
-  // indoor surfaces see far less sky, so their ambient light is cut
-  const inner = m => { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.05; reflectedLight.indirectSpecular*=.4;'); }; m.customProgramCacheKey = () => 'inner'; return m; };
+  const inner = m => m;                                 // indoor or out, light comes from the traced grid in gi.js
   // scanned surfaces; the number is how many metres one tile of the texture covers
   const mk = (n, c, metres, r = .7, m = 0) => { const q = std(c, r, m, { map: tex[n + '_c'], normalMap: tex[n + '_n'] }); q.userData.k = metres; return q; }, gain = (r, g, b) => new THREE.Color(r, g, b);
   const brick = std('#c2aea4', .72, 0, { map: tex.brick_c, normalMap: tex.brick_n }); brick.userData.k = 1.7;
   const stone = mk('conc', '#bdb5a2', 2.4), roofM = mk('slate', gain(1.0, 1.05, 1.1), 2.2, .5), trim = mk('metal', gain(1.0, 1.1, 1.05), 1.1, .45, .2), soffit = mk('ceil', gain(1.6, 1.55, 1.45), 1.9), doorM = mk('door', '#b9b4aa', 1.4, .6);
-  // the brick and stone that end up inside the wing get indoor light too
-  for (const m of [brick, stone]) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(vWp.x>-13.2&&vWp.x<-1.8&&vWp.z>-9.2&&vWp.z<-3.1&&vWp.y<3.05){ reflectedLight.indirectDiffuse*=1.05*.8; reflectedLight.indirectSpecular*=.4; }'); }; m.customProgramCacheKey = () => 'wing'; }
   const iPl = inner(mk('plaster', '#a4957f', 2.2, .85)), iWood = inner(mk('wood', '#b3a294', 1.1, .5)), iSteel = inner(mk('metal', '#a3a69f', .8, .5, .4)), iCeil = inner(mk('ceil', gain(1.25, 1.12, .98), 1.9)), iFloor = inner(mk('floor', gain(1.15, 1.13, 1.1), 1.9, .55));
   const M4 = (...a) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a[3] || 0, a[4] || 0, a[5] || 0, 'YXZ')).setPosition(a[0], a[1], a[2]);
   // put something on face f of the octagon: u along it, y up, ap out from the centre
@@ -132,7 +129,7 @@ export function buildStation(W, tex, glb, kit) {
   prop('binder_notebook', T.x - .12, ty, tz - .16, PI + .1); prop('seadogs_compass', T.x + .22, ty, tz - .2, 2.6); prop('binoculars', T.x + .12, ty, tz + .2, 1.0);
   prop('wooden_crate_01', T.x + 2.0, T.deck, T.z - 2.0, PI * .75); solid(1.6, T.z - 2.4, 2.4, T.z - 1.6, 2); prop('vintage_suitcase', T.x + 2.35, T.deck, T.z + 1.9, .8, .9); solid(1.9, T.z + 1.5, 2.8, T.z + 2.3, 2);
   const cx = T.x + .42, cz = tz + .08, can = prop('wooden_candlestick', cx, ty, cz, 0), cb = new THREE.Box3().setFromObject(can), top = cb.isEmpty() ? ty + .22 : cb.max.y;
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffab48').multiplyScalar(3.2) })); flame.position.set(cx, top + .010, cz); scene.add(flame);
+  can.userData.noShadow = true; const flame = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffab48').multiplyScalar(3.2) })); flame.position.set(cx, top + .010, cz); scene.add(flame);
   updates.push(() => flame.scale.set(1, .75 + .4 * W.flick, 1));
   // the old scope: its round screen draws the real gust field around you, so you can see a squall coming
   const sx = T.x - .30, sy = ty, szz = tz + .16, scopeBox = prop('vintage_spacecraft_instrument', sx, sy, szz, PI), scope = new THREE.Mesh(new THREE.CircleGeometry(.0745, 48), new THREE.ShaderMaterial({ uniforms: W.U, vertexShader: 'varying vec2 vP; void main(){ vP=position.xy/.0745; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; varying vec2 vP; ${GUST_GLSL}
@@ -166,7 +163,7 @@ void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}
   prop('vintage_grandfather_clock_01', -4.5, f0, -8.82, 0); solid(-4.9, -9.2, -4.1, -8.5); prop('standing_chalkboard_01', -5.5, f0, -7.9, .5); solid(-5.9, -8.2, -5.1, -7.6);
   prop('vintage_suitcase', -11.9, f0, -5.4, 1.2, .9); prop('metal_stool_01', -10.3, f0, -6.6, 0, .62); solid(-10.5, -6.8, -10.1, -6.4);
   prop('hanging_picture_frame_02', -10.0, 1.85, z0 + .33, 0, 1.2, false); prop('hanging_picture_frame_02', x0 + .33, 1.7, wz, PI / 2, 1.2, false);
-  const P = PORCH, px = (P.x0 + P.x1) / 2, pz0 = z1 - .02; const deck = (h2, m, y) => { for (const [a, b, c] of [[P.x0, -2.55, pz0], [-2.55, P.x1, T.z + T.r - .04]]) put(B(b - a, h2, P.z1 - c), m, (a + b) / 2, y, (P.z1 + c) / 2); }; deck(.07, soffit, P.h + .03); put(B(P.x1 - P.x0 + .1, .26, .08), trim, px, P.h + .1, P.z1); for (const [x, c] of [[P.x0, pz0], [P.x1, T.z + T.r - .7]]) put(B(.08, .26, P.z1 - c), trim, x, P.h + .1, (P.z1 + c) / 2); deck(.05, roofM, P.h + .16);
+  const P = PORCH, px = (P.x0 + P.x1) / 2, pz0 = z1 - .02; const deck = (h2, m, y) => { for (const [a, b, c] of [[P.x0, -2.55, pz0], [-2.55, -2.2, -2.9], [-2.2, -1.7, -2.45], [-1.7, P.x1, T.z + T.r - .04]]) put(B(b - a, h2, P.z1 - c), m, (a + b) / 2, y, (P.z1 + c) / 2); }; deck(.07, soffit, P.h + .03); put(B(P.x1 - P.x0 + .1, .26, .08), trim, px, P.h + .1, P.z1); for (const [x, c] of [[P.x0, pz0], [P.x1, T.z + T.r - .7]]) put(B(.08, .26, P.z1 - c), trim, x, P.h + .1, (P.z1 + c) / 2); deck(.05, roofM, P.h + .16);
   deck(.06, stone, 0);
   for (const x of [P.x0 + .35, -10.4, -7.0, -3.4, P.x1 - .25]) { put(B(.12, P.h, .12), trim, x, P.h / 2, P.z1 - .28); put(B(.22, .2, .22), stone, x, .1, P.z1 - .28); solid(x - .1, P.z1 - .38, x + .1, P.z1 - .18); }
   for (const [x, z] of [[1.15, T.z + T.r + .01], [-5.72, z1 + .01]]) { const o = model('industrial_wall_lamp', x, z, 0); o.position.y = 2.2; o.traverse(m => m.isMesh && m.material.emissive?.set(0)); }
@@ -191,5 +188,5 @@ void main(){ if(sceneDist(gl_FragCoord.xy/uRes)<vZ-.05||vZ>14.) discard; float w
     float tr=smoothstep(.05,.09,fy)*smoothstep(.05+.5*q.y+.15,.08,fy); float t=smoothstep(r*.55,r*.2,abs(x))*tr; n=mix(n,vec2(x/r,.25),t*.7); a=max(a,t*.55); }
   if(a<.02) discard; float near=smoothstep(8.,2.2,vZ); vec3 sky=mix(uAmb,uZen,.2), c=mix(sky*1.25,sky*.16,smoothstep(-.75,.55,n.y)); c+=sky*1.6*smoothstep(.35,.0,length(n-vec2(-.3,-.45)));
   a*=near*.85; gl_FragColor=vec4(c*a,a); }` })); water.frustumCulled = false; water.renderOrder = 50;
-  return { water, props };
+  return { water, props, candle: new THREE.Vector3(cx, top + .02, cz) };
 }

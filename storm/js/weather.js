@@ -136,6 +136,7 @@ export class Weather {
     this.nextFront = 24 + Math.random() * 22;
   }
   strike(cam, near) {
+    this.struck = true;
     const dist = near ? 300 + Math.random() * 250 : 500 + Math.random() * 2600, a = Math.random() * 6.283;
     const s = Math.min(1, 700 / dist);
     this.U.uFlashDir.value.set(Math.cos(a), .18, Math.sin(a)).normalize();
@@ -163,7 +164,7 @@ export class Weather {
     this.pulses = this.pulses.filter(q => { q[0] -= dt; if (q[0] <= 0) f = Math.max(f, q[1]); return q[0] > 0; });
     this.flash = Math.max(this.flash * Math.exp(-dt * 11), f);
     const F = this.calmFlash ? 0 : this.flash; U.uFlash.value = F;
-    const day = 1 - L.time, fl = F * (.13 + .5 * day);
+    const day = 1 - L.time, fl = F * (.030 + .4 * day * day);
     const hz = mix(A.horizon, B.horizon), zn = mix(A.zenith, B.zenith);
     U.uHor.value.fromArray(hz);
     U.uAmb.value.set(hz[0] + fl * .8, hz[1] + fl * .9, hz[2] + fl * 1.1);

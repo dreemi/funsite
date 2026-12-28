@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GUST_GLSL, LIGHT_GLSL, TOWER, PORCH, ROAD } from './weather.js';
 import { buildStation } from './station.js';
+import { giMaterial, GI_GLSL } from './gi.js';
 
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const FONT = (px, w = 800) => `${w} ${px}px Overpass, "Arial Narrow", Arial, sans-serif`;
@@ -66,17 +67,17 @@ export function makeWorld(W, tex, glb) {
   car.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setScalar(3); m.material.roughness = .38; windy(m.material, W, `float cg=gustAt(wp.xz); float fl=smoothstep(.15,.7,wp.y)*(.35+cg); vec3 cq=wp.xyz*3.1-vec3(uDir.x,0.,uDir.y)*uTime*9.; wp.xyz+=normalize(mat3(modelMatrix)*objectNormal)*fl*.013*(sin(cq.x+cq.y*1.7)+sin(cq.z*1.9-cq.y)+.6*sin(cq.x*2.7+cq.z*2.1));`); } });
 
   // ---- trees: scanned trunks and branches, trimmed down, with leaf cards cut from scanned leaves
-  const sway = flutter => `float hh=max(local.y,0.)*length(instanceMatrix[1].xyz); float gg=gustAt(root.xz-uDir*hh*.4); float ph=root.x*1.3+root.z*.7;
+  const dull = m => { m.userData.dull = 1; return m; }, sway = flutter => `float hh=max(local.y,0.)*length(instanceMatrix[1].xyz); float gg=gustAt(root.xz-uDir*hh*.4); float ph=root.x*1.3+root.z*.7;
  float bend=pow(hh/9.,1.6)*(.25+1.5*gg*gg)*uWind*.075*(1.+.22*sin(uTime*1.9+ph)+.10*sin(uTime*4.3+ph)); wp.xz+=uDir*bend; wp.y-=bend*bend*.10;` +
     (flutter ? `vec3 fq=local*2.3+vec3(ph); float am=(.05+.17*gg)*min(uWind*.09,1.4); wp.xyz+=am*vec3(sin(uTime*11.+fq.x*3.+fq.y),sin(uTime*13.+fq.z*3.)*.7,sin(uTime*9.7+fq.y*3.));` : '');
-  const barkM = windy(std('#8a7f74', .8, 0, { map: tex.bark_c }), W, sway(false)), leafM = windy(std('#93a874', .5, 0, { map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }), W, sway(true));
+  const barkM = dull(windy(std('#8a7f74', .8, 0, { map: tex.bark_c }), W, sway(false))), leafM = dull(windy(std('#93a874', .5, 0, { map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }), W, sway(true)));
   let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, spots = [];
   for (let i = 0; i < 200 && spots.length < 74; i++) {
     const side = r(), x = side < .55 ? (r() - .5) * 190 : (r() < .5 ? -1 : 1) * (38 + r() * 40), z = side < .3 ? -27 - r() * 34 : side < .55 ? ROAD + 18 + r() * 40 : -30 + r() * 72;
     if (z > ROAD - 8 && z < ROAD + 14) continue; if (spots.every(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 > 22)) spots.push([x, z, .62 + r() * .5, r() * 6.28]);
   }
-  const M0 = new THREE.Matrix4(); ['tree_a', 'tree_b', 'tree_c'].forEach((n, k) => { const list = spots.filter((_, i) => i % 3 === k);
-    glb[n]?.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.name.startsWith('leaves') ? leafM : barkM, list.length); list.forEach(([x, z, sc, a], i) => m.setMatrixAt(i, M0.makeRotationY(a).scale(new THREE.Vector3(sc, sc, sc)).setPosition(x, -.08, z))); m.frustumCulled = false; scene.add(m); }); });
+  const trees = [], M0 = new THREE.Matrix4(); ['tree_a', 'tree_b', 'tree_c'].forEach((n, k) => { const list = spots.filter((_, i) => i % 3 === k);
+    glb[n]?.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.name.startsWith('leaves') ? leafM : barkM, list.length); trees.push(m); list.forEach(([x, z, sc, a], i) => m.setMatrixAt(i, M0.makeRotationY(a).scale(new THREE.Vector3(sc, sc, sc)).setPosition(x, -.08, z))); m.frustumCulled = false; scene.add(m); }); });
 
   // ---- grass: the clearest place to watch a gust arrive
   const NB = 150000, gg = new THREE.InstancedBufferGeometry(), aP = new Float32Array(NB * 4);
@@ -87,30 +88,39 @@ export function makeWorld(W, tex, glb) {
     if ((x > -5.3 && x < 20.3 && z > 0 && z < 15.3) || (x > 4.6 && x < 10.4 && z > -9.6 && z < 1) || (Math.abs(cx) < 2.8 + 4 * Math.max(0, Math.min(1, (z - 38) / 7)) && z > 14 && z < 46) || (x > PORCH.x0 - .1 && x < PORCH.x1 + .1 && z > PORCH.z0 && z < PORCH.z1 + .2) || Math.hypot(x - TOWER.x, z - TOWER.z) < 4.2 || Math.abs(z - ROAD) < 4.5) continue;
     aP.set([x, z, r(), r()], i * 4); i++; }
   gg.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 4)); gg.instanceCount = NB;
-  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}
+  const grass = new THREE.Mesh(gg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...W.U, uPix: { value: .001 }, tB: { value: tex.blade } }, vertexShader: `attribute vec4 aP; uniform float uPix; varying vec3 vC; varying vec2 vB; ${GUST_GLSL}${LIGHT_GLSL}${GI_GLSL}
 void main(){ vec2 q=aP.xy; float g=gustAt(q), y=position.y; float n=textureLod(tNoise,q/17.,0.).a, H=(.26+.50*aP.z*aP.z+.40*n)*mix(.62,1.15,smoothstep(16.,34.,length(q-vec2(4.,-2.)))); vec3 b=vec3(q.x,0.,q.y); float d=distance(b,cameraPosition);
   float a=aP.w*6.283; vec2 lean=vec2(cos(a),sin(a))*.35+uDir*(.25+1.15*g+.22*g*sin(uTime*(6.+4.*aP.z)+q.x*2.+a))*min(uWind*.085,1.7);
   float l=length(lean); vec2 dn=lean/max(l,.001); float th=min(l*y*1.05,1.45);
   vec3 p=b+vec3(dn.x*sin(th),cos(th),dn.y*sin(th))*y*H; vec3 v=normalize(p-cameraPosition), sd=normalize(vec3(-v.z,0.,v.x));
   p+=sd*position.x*max(.013+.010*aP.z,d*uPix*.8)*(1.-.35*y);
-  vec3 E=mix(uAmb,uZen,.45)*(.30+.70*y), L; for(int i=0;i<LAMPS;i++) E+=lampE(i,p,L)*(.35+.4*y);
+  vec3 E=mix(uAmb,uZen,.45)*(.22+.78*y)*skyE(p+vec3(0.,.1,0.),vec3(0.,1.,0.))/uLift, L; for(int i=0;i<LAMPS;i++) E+=lampE(i,p,L)*(.35+.4*y);
   vec3 c=mix(vec3(.62,.66,.60),vec3(1.7,1.15,.95),clamp(aP.z*.7+n*.5-.15,0.,1.)); c*=.5+.8*y; c+=vec3(.25,.3,.3)*smoothstep(.55,1.2,g)*y;
   vB=vec2(.5+.42*position.x+(position.y>.9?.3*(aP.w-.5):0.),y); vC=c*E*1.35; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; uniform sampler2D tB; void main(){ gl_FragColor=vec4(vC*texture2D(tB,vB).rgb,1.); }` }));
   grass.frustumCulled = false; scene.add(grass);
 
   // ---- lights shared by the built-in materials and the custom shaders
   W.U.uLampP.value[0].set(TOWER.x + .42, 8.0, TOWER.z + 3.1); W.U.uLampD.value[0].set(0, .94, .34, -.42); W.lampBase[0] = [.30, .135, .04];   // the candle: the only light the rain can catch
-  const lan = new THREE.PointLight('#ffb468', 1, 11, 1.7); lan.position.set(TOWER.x + .40, 8.02, TOWER.z + 3.02); scene.add(lan);
-  const top = new THREE.PointLight('#ffb468', 1, 9, 1.7); top.position.set(TOWER.x + .3, 8.75, TOWER.z + 2.4); scene.add(top);          // its bounce off the ceiling
-  updates.push(() => { const k = Math.PI * W.flick * (.3 + .7 * W.lampK); lan.intensity = .13 * k; top.intensity = .27 * k; });
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x000000, Math.PI); scene.add(hemi);
-  const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target);
+  const cp = station.candle, lan = new THREE.PointLight('#ffb468', 1, 14, 2); lan.position.copy(cp); scene.add(lan);
+  lan.castShadow = true; lan.shadow.mapSize.set(512, 512); lan.shadow.camera.near = .04; lan.shadow.bias = -.004; lan.shadow.normalBias = .012; lan.shadow.radius = 3; lan.shadow.autoUpdate = false; lan.shadow.needsUpdate = true;
+  const bolt = new THREE.DirectionalLight(0xcfdcff, 0); scene.add(bolt, bolt.target); bolt.target.position.set(-2, 2, -2); let tick = 0;
+  bolt.castShadow = true; bolt.shadow.mapSize.set(2048, 2048); Object.assign(bolt.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 5, far: 220 }); bolt.shadow.bias = -.0006; bolt.shadow.normalBias = .04; bolt.shadow.autoUpdate = false; bolt.shadow.needsUpdate = true;
+  Object.assign(W.U, { tBolt: { value: null }, uBoltM: { value: bolt.shadow.matrix }, uBoltC: { value: new THREE.Vector3() }, uBoltD: { value: new THREE.Vector3(0, 1, 0) } });
   updates.push(() => {
-    const U = W.U; hemi.color.setRGB(...U.uZen.value.toArray().map((v, i) => v * .5 + U.uAmb.value.toArray()[i] * .5)); hemi.groundColor.copy(hemi.color).multiplyScalar(.35);
-    bolt.position.copy(U.uFlashDir.value).multiplyScalar(100).setY(60); bolt.intensity = U.uFlash.value * 1.6;
+    const U = W.U, k = .23 * Math.PI * W.flick * (.3 + .7 * W.lampK), t = W.time; lan.intensity = k; U.uLift.value = 1.3 + 3.1 * THREE.MathUtils.smoothstep(W.live.time, .1, .55); U.uCandle.value.set(lan.color.r, lan.color.g, lan.color.b).multiplyScalar(k);
+    // the flame leans in the draught, so the shadows in the glass room breathe with it
+    if (W.inCab && !W.calmFlash && (tick = (tick + 1) % 2) === 0) { lan.position.set(cp.x + .010 * Math.sin(t * 2.3) + .004 * Math.sin(t * 11), cp.y + .006 * (W.flick - .85) * 6, cp.z + .009 * Math.sin(t * 1.7 + 1)); lan.shadow.needsUpdate = true; }
+    // each strike throws its own shadows, from wherever it hit
+    if (W.struck) { W.struck = false; bolt.shadow.needsUpdate = true; }
+    const d = U.uBoltD.value.copy(U.uFlashDir.value).setY(.62).normalize(); bolt.position.copy(bolt.target.position).addScaledVector(d, 100); bolt.intensity = U.uFlash.value * .55 * Math.PI * (.35 + W.live.time);
+    U.uBoltC.value.set(.62, .72, 1).multiplyScalar(bolt.intensity / Math.PI); U.tBolt.value = bolt.shadow.map?.texture || null;
+    trees.forEach(m => m.castShadow = bolt.shadow.needsUpdate);
     glow.forEach(([m, c]) => m.color.copy(c).multiplyScalar(.35 + .65 * W.lampK));
   });
-  return { scene, solids, grass, water: station.water, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
+  // everything solid casts and receives; pale things finally have a dark side
+  const skip = new Set(); scene.traverse(o => { if (o.userData.noShadow) o.traverse(c => skip.add(c)); });
+  scene.traverse(o => { if (!o.isMesh || !o.material.isMeshStandardMaterial) return; giMaterial(o.material, W); const s = !o.material.transparent && !skip.has(o) && !trees.includes(o) && o !== wm; o.castShadow = s; o.receiveShadow = !o.material.transparent; });
+  return { scene, solids, grass, trees, wires: wm, lights: [lan, bolt], candle: cp, water: station.water, props: station.props, far, update: dt => updates.forEach(f => f(dt)) };
 }
 
 // Low storm cloud, two decks sliding with the wind, lit from inside by lightning
