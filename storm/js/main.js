@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Weather, PORCH, TOWER, ROAD } from './weather.js';
 import { floorAt, indoors, DOORS } from './station.js';
-import { SCENES, clock, skyFor } from './presets.js?v=2';
+import { SCENES, clock, skyFor } from './presets.js?v=3';
 import { makeGround } from './ground.js';
 import { makeRain, makeLeaves } from './rain.js';
 import { makeWorld, makeSky } from './world.js';
