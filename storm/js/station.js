@@ -160,7 +160,15 @@ void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}
   const rg = new THREE.BufferGeometry().setFromPoints(tri); rg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(tri.length * 2), 2)); rg.computeVertexNormals(); put(rg, both(roofM));
   for (const [e, r2] of [[e0 - .02, -2.05], [e1 + .02, -1.65]]) put(B(r2 - L0, .16, .05), trim, (L0 + r2) / 2, 3.0, e); put(B(.05, .16, e0 - e1), trim, L0 + .02, 3.0, (e0 + e1) / 2);
   { const g = B(.9, 2.1, .05); g.translate(.45, 1.08, 0); put(g, doorM, -4.9 - .45, 0, z1 - .3, 1.2); }
-  put(B(.55, 1.9, .55), brick, x0 + 1.6, 5.0, wz - 1.2); put(B(.7, .14, .7), stone, x0 + 1.6, 6.0, wz - 1.2);
+  // boarded eaves: they close the space between the top of the walls and the underside of the slates
+  out([[L0, e0], [-2.02, e0], [-3.88, -4.385], [-3.88, -7.615], [-1.62, -9.88], [-1.62, e1], [L0, e1]], 2.972, .03, soffit, 1.9);
+  // lead flashing where the slates meet the tower
+  { const run = [rp(-2.02, e0), rp(-3.88, -4.385), rp(-3.88, wz), rp(-3.88, -7.615), rp(-1.62, -9.88)]; for (let i = 1; i < run.length; i++) { const a = run[i - 1].clone(), b = run[i].clone(); a.y += .05; b.y += .05; beam(a, b, .10, iSteel, .16); } }
+  // an iron stove in the back corner, its pipe going up through the ceiling into the chimney
+  const vx = -12.72, vz = -8.87, vt = 2.38; prop('scandinavian_masonry_heater', vx + .223, .04, vz + .187, PI * .25); solid(-13.1, -9.3, -12.0, -8.2);
+  put(new THREE.CylinderGeometry(.104, .104, 2.95 - vt, 20, 1, true), iSteel, vx, (2.95 + vt) / 2, vz); put(new THREE.CylinderGeometry(.15, .15, .02, 24), iSteel, vx, 2.92, vz);
+  put(B(.55, 2.75, .55), brick, vx, 4.35, vz); put(B(.68, .14, .68), stone, vx, 5.78, vz); put(B(.24, .26, .24), brick, vx, 5.95, vz);
+  { const c = (x, z) => V(vx + x * .31, yr(vz + z * .31) + .04, vz + z * .31), q = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]; q.forEach((p, i) => beam(p, q[(i + 1) % 4], .07, iSteel, .12)); }
   // someone was on watch here
   const f0 = .04; prop('painted_wooden_table', -8.4, f0, -4.05, 0, .82); solid(-9.4, -4.55, -7.4, -3.4); prop('painted_wooden_chair_02', -8.1, f0, -4.95, .2); solid(-8.4, -5.2, -7.8, -4.7);
   prop('desk_lamp_arm_01', -9.1, f0 + .79, -3.8, 1.0); prop('binder_notebook', -8.3, f0 + .79, -4.2, PI);

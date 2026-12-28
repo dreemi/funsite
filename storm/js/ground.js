@@ -3,6 +3,14 @@ import * as THREE from 'three';
 import { GI_GLSL, TOP_GLSL } from './gi.js';
 import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
+// flat where you walk and along the highway, rising into low wooded hills far away
+const CELL = 30, N = 60; let field;
+export function hillAt(W, x, z) {
+  if (!field) { field = new Float32Array((N + 1) ** 2); const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const X = (i - N / 2) * CELL, Z = (j - N / 2) * CELL; field[j * (N + 1) + i] = ss(170, 560, Math.hypot(X, Z)) * ss(30, 210, Math.abs(Z - ROAD)) * (4 + 34 * W.tex(0, X / 820 + .1, Z / 820 + .3)); } }
+  const u = Math.min(N - .001, Math.max(0, x / CELL + N / 2)), v = Math.min(N - .001, Math.max(0, z / CELL + N / 2)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = (p, q) => field[(j + q) * (N + 1) + i + p];
+  return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
+}
+
 export function makeGround(W, tex, refl) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...W.U, tA: { value: tex.asphalt_c }, tN: { value: tex.asphalt_n }, tG: { value: tex.grass_c }, tRefl: refl.texture, uReflM: refl.matrix },
@@ -37,7 +45,7 @@ void main(){
   float pave=smoothstep(.12,-.12,sd);
   vec3 a1=texture2D(tA,p/3.4).rgb, a2=texture2D(tA,vec2(p.y,-p.x)/9.1).rgb;
   vec3 alb=mix(a1,a2,.35)*.85*(.7+.6*nz.g);
-  vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.40,.54,.30)*(.6+.7*nz.b);
+  vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.37,.42,.27)*(.6+.7*nz.b);
   // far off, where single blades are too small to draw, the ground takes the colour of the grass
   { float k1=texture2D(tNoise,p/61.+.2).a, k2=texture2D(tNoise,p/9.+.7).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+.42,0.,1.); vec3 turf=mix(vec3(.12,.17,.055),vec3(.42,.34,.17),smoothstep(.15,.8,dry))*(.45+.5*nz.b); soil=mix(soil,turf,smoothstep(16.,55.,dist)); }
   // paint, worn by the grain of the asphalt
@@ -98,6 +106,6 @@ float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   gl_FragColor=vec4(col,1.);
 }`
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), mat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(CELL * N, CELL * N, N, N).rotateX(-Math.PI / 2), mat), q = m.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, hillAt(W, q.getX(i), q.getZ(i)));
   m.frustumCulled = false; return m;
 }

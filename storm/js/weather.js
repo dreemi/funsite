@@ -2,7 +2,7 @@
 // The CPU (sound, camera, swinging sign) and the GPU (rain, mist, ground, grass, trees)
 // read the same map with the same maths, so everything reacts to the same gust.
 import * as THREE from 'three';
-import { SCENES, TIMES, EVENING } from './presets.js';
+import { SCENES, TIMES, OPEN, MOON } from './presets.js';
 
 // Where things stand, in metres. The highway runs along x at z = ROAD.
 export const TOWER = { x: 0, z: -6, r: 3.9, deck: 6.9, deckR: 5.5, roofY: 10.3, roofR: 5.7 };
@@ -67,6 +67,7 @@ uniform vec3 uLampP[LAMPS], uLampC[LAMPS];
 uniform vec4 uLampD[LAMPS];        // direction it points, and the cosine where it cuts off
 // When lightning hits the rod, two blinding lights burn inside the tower. Their shadow maps are the real walls and
 // windows, so the light only gets out where there is glass or an open door.
+uniform vec3 uKeyC, uKeyD;           // the sun or moon, when the cloud lets it through
 uniform float uSurge; uniform vec3 uSgA, uSgB, uSgC; uniform sampler2D tSgA, tSgB;
 vec2 sgUV(vec3 v){ vec3 a=abs(v); float k=1./max(a.x,max(a.y,a.z)); a*=k; v*=k*(1.-2./1024.); vec2 q=v.xy; float e=1.-1.5/1024.;
   if(a.z>=e){ if(v.z>0.) q.x=4.-v.x; } else if(a.x>=e){ float s=sign(v.x); q.x=v.z*s+2.*s; } else { float s=sign(v.y); q=vec2(v.x+2.*s+2.,v.z*s-2.); } return vec2(.125,.25)*q+vec2(.375,.75); }
@@ -84,6 +85,7 @@ vec3 lampE(int i, vec3 p, out vec3 l){
 vec3 dropLight(vec3 p, vec3 ray){
   vec3 c = mix(uAmb,uZen,.35), l;
   for(int i=0;i<LAMPS;i++){ vec3 e = lampE(i,p,l); float k = max(dot(ray,l),0.); c += e*(.22+1.6*k*k*k*k*k*k); }
+  float sk=max(dot(ray,uKeyD),0.); sk*=sk; sk*=sk; c += uKeyC*(.05+.55*sk*sk*sk);
   if(uSurge>0.) c += surgeE(p,vec3(0.))*1.3;
   return c;
 }
@@ -123,9 +125,10 @@ export class Weather {
     const u = v => ({ value: v }), arr = f => Array.from({ length: LAMPS }, f);
     this.U = {
       tNoise: u(t), uDir: u(new THREE.Vector2(1, 0)), uAdv: u(0), uTime: u(0), uWind: u(13), uGust: u(1), uRain: u(1), uMist: u(1),
-      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1), uClear: u(0), uWet: u(1), uSun: u(new THREE.Vector3(...EVENING.dir).normalize()),
+      uFront: u(-999), uFrontAmp: u(0), uAmb: u(v3()), uZen: u(v3()), uHor: u(v3()), uFlash: u(0), uFlashDir: u(v3()), uBoltH: u(new THREE.Vector3(1, 40, 0)), uBoltG: u(v3()), uBoltT: u(1), uClear: u(0), uWet: u(1), uSun: u(new THREE.Vector3(-1, .12, 0).normalize()), uSunSky: u(new THREE.Vector3(-1, .12, 0)), uMoon: u(new THREE.Vector3(...MOON).normalize()), uSkyW: u(v3()), uWarm: u(0), uKeyC: u(v3()), uKeyD: u(v3()),
+      tBolt: u(null), uBoltM: u(null), uBoltC: u(v3()), uBoltD: u(new THREE.Vector3(0, 1, 0)),
       uLampP: u(arr(v3)), uLampC: u(arr(v3)), uLampD: u(arr(() => new THREE.Vector4(0, -1, 0, -1))),
-      uSurge: u(0), uSgA: u(new THREE.Vector3(...SURGE.a)), uSgB: u(new THREE.Vector3(...SURGE.b)), uSgC: u(v3()), tSgA: u(null), tSgB: u(null),
+      uEye: u(v3()), uSurge: u(0), uSgA: u(new THREE.Vector3(...SURGE.a)), uSgB: u(new THREE.Vector3(...SURGE.b)), uSgC: u(v3()), tSgA: u(null), tSgB: u(null),
       tDepth: u(null), uRes: u(new THREE.Vector2()), uNear: u(.08), uFar: u(900)
     };
     this.lampBase = arr(() => [0, 0, 0]);
@@ -171,14 +174,17 @@ export class Weather {
     U.uWind.value = L.wind; U.uGust.value = L.gust; U.uClear.value = L.clear < .004 ? 0 : L.clear; U.uWet.value += (Math.min(1, L.rain * 2.5) - U.uWet.value) * (1 - Math.exp(-dt * .9)); U.uRain.value = L.rain; U.uMist.value = L.mist;
     U.uAdv.value += L.wind * .95 * dt;
     U.uFront.value += L.wind * 1.25 * dt;
-    if (L.clear < .3 && (this.nextFront -= dt) < 0) this.squall(cam, (.45 + Math.random() * .4) * L.gust);
+    if ((L.clear < .3 || P.rain > .1) && (this.nextFront -= dt) < 0) this.squall(cam, (.45 + Math.random() * .4) * L.gust);
     // time of day
     const x = L.time * 2, A = TIMES[x < 1 ? 0 : 1], B = TIMES[x < 1 ? 1 : 2], m = x < 1 ? x : x - 1;
     const mix = (p, q) => p.map((v, i) => Math.exp(Math.log(v) * (1 - m) + Math.log(q[i]) * m));
-    const C = U.uClear.value, ev = (p, q) => p.map((v, i) => v + (q[i] - v) * C); this.exposure = (A.exposure + (B.exposure - A.exposure) * m) * (1 - C) + EVENING.exposure * C; this.lampK = (A.lamp + (B.lamp - A.lamp) * m) * (1 - C) + EVENING.lamp * C; this.sun = EVENING.sun;
+    let oi = 0; while (oi < OPEN.length - 2 && L.time > OPEN[oi + 1].t) oi++; const O0 = OPEN[oi], O1 = OPEN[oi + 1], om = Math.min(1, Math.max(0, (L.time - O0.t) / (O1.t - O0.t))), lp = k => typeof O0[k] === 'number' ? O0[k] + (O1[k] - O0[k]) * om : O0[k].map((v, i) => v + (O1[k][i] - v) * om);
+    const EVENING = { zenith: lp('zenith'), horizon: lp('horizon'), lamp: lp('lamp'), exposure: lp('exposure'), sun: lp('sun') }, el = lp('el') * Math.PI / 180, az = lp('az');
+    U.uSunSky.value.set(-Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)); U.uSun.value.copy(L.time < .5 ? U.uSunSky.value : U.uMoon.value); if (L.time < .5) U.uSun.value.setY(Math.max(U.uSun.value.y, .05)).normalize(); U.uSkyW.value.set(...lp('sky')); U.uWarm.value = lp('warm');
+    const C = U.uClear.value, ev = (p, q) => p.map((v, i) => v + (q[i] - v) * C); this.exposure = (A.exposure + (B.exposure - A.exposure) * m) * (1 - C) + EVENING.exposure * C; this.lampK = (A.lamp + (B.lamp - A.lamp) * m) * (1 - C) + EVENING.lamp * C; this.sun = EVENING.sun; U.uKeyC.value.set(...EVENING.sun).multiplyScalar(C * C); U.uKeyD.value.copy(U.uSun.value);
     const q = this.time; this.flick = this.calmFlash ? 1 : .84 + .09 * Math.sin(q * 7.3) * Math.sin(q * 2.1) + .06 * Math.sin(q * 17.9 + 1) + .05 * Math.sin(q * 31 + 2);
     // lightning
-    if (L.lightning > .02 && L.clear < .12 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
+    if (L.lightning > .02 && L.clear < .8 && (this.nextBolt -= dt * (.25 + L.lightning * 1.6)) < 0) { this.nextBolt = 5 + Math.random() * 15; this.strike(cam); }
     // a hit on the rod: the whole building burns white, stutters, and dies away
     if (this.surgeT < 9) { const t = this.surgeT += dt, n = this.tex(2, t * .9, .37), hold = this.calmFlash ? .25 * Math.min(1, t) : .74 + .5 * (n - .3); this.surge = Math.min(1, t / .05) * hold * (t < 1.5 ? 1 : Math.exp(-(t - 1.5) * 1.75) * (.75 + .5 * n)); if (t > 6 || this.surge < .0015 && t > 1.5) { this.surge = 0; this.surgeT = 99; } }
     U.uSurge.value = this.surge; U.uSgC.value.set(.84, .92, 1).multiplyScalar(this.surge * SURGE.power);

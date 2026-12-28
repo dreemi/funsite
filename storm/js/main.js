@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Weather, PORCH, TOWER, ROAD } from './weather.js';
 import { floorAt, indoors } from './station.js';
-import { SCENES } from './presets.js';
+import { SCENES, clock } from './presets.js';
 import { makeGround } from './ground.js';
 import { makeRain, makeLeaves } from './rain.js';
 import { makeWorld, makeSky } from './world.js';
@@ -24,7 +24,7 @@ async function boot(kept) {
   // ---- load, with honest progress
   const TEX = { asphalt_c: 'jpg', asphalt_n: 'jpg', grass_c: 'jpg', blade: 'jpg', bark_c: 'jpg', ...Object.fromEntries(['brick', 'plaster', 'floor', 'ceil', 'conc', 'slate', 'metal', 'wood', 'door'].flatMap(n => [[n + '_c', 'jpg'], [n + '_n', 'jpg']])), leaves: 'png', leaf: 'png', seed: 'png' }, GLB = ['covered_car', 'metal_trash_can', 'plastic_monobloc_chair_01', 'metal_office_desk', 'metal_stool_01', 'vintage_radio_transceiver', 'desk_lamp_arm_01', 'vintage_telephone_wall_clock', 'binoculars', 'painted_wooden_bench', 'Rockingchair_01', 'painted_wooden_cabinet', 'wooden_bookshelf_worn', 'Television_01',
     'wooden_candlestick', 'wooden_table_02', 'painted_wooden_chair_02', 'vintage_spacecraft_instrument', 'binder_notebook', 'seadogs_compass', 'vintage_suitcase', 'rubber_boots', 'power_box_01', 'hanging_industrial_lamp', 'industrial_wall_lamp', 'vintage_day_bed',
-    'WoodenTable_03', 'book_encyclopedia_set_01', 'standing_chalkboard_01', 'painted_wooden_table', 'hanging_picture_frame_02', 'vintage_grandfather_clock_01', 'wooden_crate_01', 'modular_electricity_poles', 'tree_a', 'tree_b', 'tree_c'];
+    'WoodenTable_03', 'book_encyclopedia_set_01', 'standing_chalkboard_01', 'painted_wooden_table', 'scandinavian_masonry_heater', 'hanging_picture_frame_02', 'vintage_grandfather_clock_01', 'wooden_crate_01', 'modular_electricity_poles', 'tree_a', 'tree_b', 'tree_c'];
   let done = 0; const total = Object.keys(TEX).length + GLB.length, tick = v => { $('bar').style.width = ++done / total * 100 + '%'; return v; };
   const tex = {}, glb = {}, tl = new THREE.TextureLoader(), gl = new GLTFLoader();
   await Promise.all([
@@ -37,17 +37,17 @@ async function boot(kept) {
   const W = new Weather(), sound = new Sound(), saved = { ...load(), ...kept };
   if (saved.look !== 3) { delete saved.lightning; if (saved.look !== 2) { delete saved.time; if (kept) delete kept.me; } }          // settings from before the darker version
   for (const k in W.p) if (typeof saved[k] === 'number') W.p[k] = W.live[k] = saved[k];
-  W.p.clear = 0; const mine = { ...W.p };                                         // your storm; the menu runs its own calm evening
+  const mine = { ...W.p };                                         // your storm; the menu runs its own calm evening
   if (typeof saved.vol === 'number') sound.vol = saved.vol;
   if (calm) mine.lightning = 0; Object.assign(W.p, SCENES.calm); Object.assign(W.live, SCENES.calm); W.U.uWet.value = 0; W.calmFlash = calm;
   await loadGI(W); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(64, 1, .08, 900);
-  const post = makePost(renderer, W), world = makeWorld(W, tex, glb), ground = makeGround(W, tex, post.refl), rain = makeRain(W), leaves = makeLeaves(W, tex.leaf);
+  const post = makePost(renderer, W), world = makeWorld(renderer, W, tex, glb), ground = makeGround(W, tex, post.refl), rain = makeRain(W), leaves = makeLeaves(W, tex.leaf);
   const skyDome = makeSky(W); world.scene.add(ground, leaves, skyDome); bakeTop(renderer, world, [ground, leaves, skyDome, world.grass, world.wires, ...world.trees]);
 
   // a small sky-only environment so wet metal and paint have something to reflect
   const env = new THREE.Scene(); env.add(makeSky(W)); const pm = new THREE.PMREMGenerator(renderer); let envT = -1, envRT;
-  const refreshEnv = () => { const e = W.live.time + W.U.uClear.value * 2; if (Math.abs(e - envT) < (W.U.uClear.value > .02 && envT > 0 ? .25 : .02)) return; envT = e; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
+  const refreshEnv = () => { const e = W.live.time + W.U.uClear.value * 2; if (Math.abs(e - envT) < (W.U.uClear.value > .02 && envT > 0 ? .10 : .02)) return; envT = e; const o = pm.fromScene(env, .02); envRT?.dispose(); envRT = o; world.scene.environment = o.texture; world.scene.environmentIntensity = .8; };
 
   // ---- you
   const me = { x: 12.2, z: 13.2, y: 0, fl: 0, yaw: .50, pitch: .13, vx: 0, vz: 0, bob: 0 }, keys = new Set(), camV = new THREE.Vector3(), last = new THREE.Vector3();
@@ -94,7 +94,7 @@ async function boot(kept) {
     }
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fov: camera.fov * Math.PI / 180 });
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
-    bolt.update(dt, 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y, post.fog.texture); rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
+    W.U.uEye.value.copy(camera.position); bolt.update(dt, 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y, post.fog.texture); rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
     world.grass.material.uniforms.uPix.value = 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y;
     sound.update(W, g, cover, inside, me.yaw, document.hidden);
     if (draw) { renderer.info.reset(); post.render(world, ground, rain.scene, camera); }
@@ -116,10 +116,11 @@ async function boot(kept) {
   // ---- controls
   const snap = () => ({ ...mine, vol: sound.vol, quality: mode, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
   window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, y: me.y, fl: me.fl, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
-  const show = () => { for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).value = mine[n]; $('vol').value = sound.vol; $('quality').value = mode; };
-  for (const n of ['rain', 'wind', 'gust', 'mist', 'lightning', 'time']) $(n).addEventListener('input', e => { mine[n] = +e.target.value; if (!menuTo) W.p[n] = mine[n]; save(); });
+  const CTL = ['rain', 'wind', 'gust', 'mist', 'lightning', 'time', 'cloud'], told = () => { $('clock').textContent = clock(mine.time); $('time').setAttribute('aria-valuetext', clock(mine.time)); };
+  const show = () => { for (const n of CTL) $(n).value = n === 'cloud' ? 1 - mine.clear : mine[n]; told(); $('vol').value = sound.vol; $('quality').value = mode; };
+  for (const n of CTL) $(n).addEventListener('input', e => { const k = n === 'cloud' ? 'clear' : n; mine[k] = n === 'cloud' ? 1 - e.target.value : +e.target.value; if (!menuTo) W.p[k] = mine[k]; told(); save(); });
   $('vol').addEventListener('input', e => { sound.vol = +e.target.value; save(); }); $('quality').addEventListener('change', e => { quality(e.target.value); save(); });
-  $('reset').onclick = () => { Object.assign(mine, SCENES.hardRain); if (calm) mine.lightning = 0; if (!menuTo) Object.assign(W.p, mine); show(); save(); }; show();
+  for (const b of document.querySelectorAll('[data-scene]')) b.onclick = () => { Object.assign(mine, SCENES[b.dataset.scene]); if (calm) mine.lightning = 0; if (!menuTo) Object.assign(W.p, mine); show(); save(); }; show();
   const squall = () => W.squall(me, 1, 48); $('squall').onclick = squall;
   const panel = v => { $('panel').hidden = !v; for (const b of ['tune', 'options']) $(b).setAttribute('aria-expanded', v); }; $('tune').onclick = () => panel($('panel').hidden);
   let entered = false; const view = $('view'), lock = () => { try { view.requestPointerLock?.()?.catch?.(() => { }); } catch { } };

@@ -52,6 +52,7 @@ body.play #hud{opacity:1;visibility:visible;transition:opacity 1.5s 6s}
 #panel label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:12px;min-height:44px}
 #panel input{width:100%;height:28px;accent-color:var(--sod)}#panel select{width:100%;font-size:16px}
 #panel button{width:100%;margin-top:10px}#note{font-size:14px;margin:0}
+#panel .scenes{display:flex;gap:8px;margin-bottom:8px}#panel .scenes button{margin:0;padding:6px 4px;line-height:1.2}#clock{color:var(--sod);font-variant-numeric:tabular-nums;white-space:nowrap}label span{line-height:1.25}
 body.menu #panel{top:auto;bottom:clamp(26px,9vh,104px);background:none;padding:0 12px 0 0;text-shadow:0 1px 14px rgba(20,12,8,.7)}body.menu #panel input{accent-color:var(--ink)}body.menu #panel select{background:none;border-color:rgba(238,240,234,.35)}#panel option{background:#15191c}body.menu #panel .wx{display:none}
 @media(max-width:640px){body.menu #panel{bottom:auto;top:16px}}
 </style>
@@ -60,15 +61,17 @@ body.menu #panel{top:auto;bottom:clamp(26px,9vh,104px);background:none;padding:0
   <div id="bar2"><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
 </div>
 <div id="panel" hidden>
+  <div class="wx scenes" role="group" aria-label="Ready-made weather"><button data-scene="hardRain">Hard rain</button><button data-scene="goldenStorm">Stormy sunset</button><button data-scene="calm">Calm sunset</button></div>
   <label class="wx">Rain<input id="rain" type="range" min="0" max="1" step=".01"></label>
   <label class="wx">Wind<input id="wind" type="range" min="0" max="26" step=".5"></label>
   <label class="wx">Gustiness<input id="gust" type="range" min="0" max="1" step=".01"></label>
   <label class="wx">Mist<input id="mist" type="range" min="0" max="1" step=".01"></label>
   <label class="wx">Lightning<input id="lightning" type="range" min="0" max="1" step=".01"></label>
-  <label class="wx">Day to night<input id="time" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx">Cloud<input id="cloud" type="range" min="0" max="1" step=".01"></label>
+  <label class="wx"><span>Time<br><output id="clock" for="time"></output></span><input id="time" type="range" min="0" max="1" step=".01"></label>
   <label>Volume<input id="vol" type="range" min="0" max="1" step=".01"></label>
   <label>Quality<select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
-  <p id="note" role="status"></p><button id="reset" class="wx">Reset the weather</button><button id="leave" class="wx">Back to menu</button>
+  <p id="note" role="status"></p><button id="leave" class="wx">Back to menu</button>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>
