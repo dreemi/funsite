@@ -1,5 +1,8 @@
 // Every scene is plain data, so a new kind of weather is a new entry here, not new code.
 // Sliders in the panel write to a live copy of these numbers.
+// Rain brings its own cloud: dry is open sky, a shower lets the sun through, a downpour closes it over
+export const skyFor = rain => Math.max(0, 1 - Math.pow(rain / .95, 1.6));
+
 export const SCENES = {
   calm: {             // the menu: an hour before the storm, sun going down, barely a breeze
     name: 'Calm', rain: 0, wind: 3.2, gust: 0.5, mist: 0, lightning: 0, time: 0.3, windAngle: 14, clear: 1

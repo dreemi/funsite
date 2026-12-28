@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { GI_GLSL, TOP_GLSL } from './gi.js';
 import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
+// Bent grass shows its pale side. Far off, that flash is all you see of a gust, so it grows with distance.
+export const SHEEN_GLSL = 'float gustSheen(float g, float d){ return mix(1.,mix(.52,2.15,smoothstep(.22,1.05,g)),smoothstep(18.,75.,d)); }\n';
+
 // flat where you walk and along the highway, rising into low wooded hills far away
 const CELL = 30, N = 60; let field;
 export function hillAt(W, x, z) {
@@ -20,7 +23,7 @@ precision highp float; varying vec3 vW;
 #include <packing>
 uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash, uWet, uClear;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
-${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}
+${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}${SHEEN_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 vec2 h22(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 // expanding rings where drops land in standing water
@@ -46,8 +49,9 @@ void main(){
   vec3 a1=texture2D(tA,p/3.4).rgb, a2=texture2D(tA,vec2(p.y,-p.x)/9.1).rgb;
   vec3 alb=mix(a1,a2,.35)*.85*(.7+.6*nz.g);
   vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.37,.42,.27)*(.6+.7*nz.b);
+  soil=mix(vec3(dot(soil,vec3(.3,.5,.2))),soil,.55)*.8;
   // far off, where single blades are too small to draw, the ground takes the colour of the grass
-  { float k1=texture2D(tNoise,p/61.+.2).a, k2=texture2D(tNoise,p/9.+.7).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+.42,0.,1.); vec3 turf=mix(vec3(.12,.17,.055),vec3(.42,.34,.17),smoothstep(.15,.8,dry))*(.45+.5*nz.b); soil=mix(soil,turf,smoothstep(16.,55.,dist)); }
+  { float k1=texture2D(tNoise,p/61.+.2).a, k2=texture2D(tNoise,p/9.+.7).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+.42,0.,1.); vec3 turf=mix(vec3(.12,.17,.055),vec3(.42,.34,.17),smoothstep(.15,.8,dry))*(.45+.5*nz.b); turf*=gustSheen(g,dist); soil=mix(soil,turf,smoothstep(16.,55.,dist)); }
   // paint, worn by the grain of the asphalt
   float wear=smoothstep(.12,.42,a1.g+nf.b*.35-.12), pt=0., yl=0.;
   if(road<0.){ yl=line(abs(p.y-${ROAD}.)-.14,.055); pt=line(abs(p.y-${ROAD}.)-3.75,.06); }

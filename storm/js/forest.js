@@ -61,7 +61,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy-uO)*${SS}; o0=o1=vec4(0.); for(int y=
 export const FADE_GLSL = 'float grain(vec2 p){ return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715)))); }\n';
 
 // light: GLSL that sets `vec3 col` from alb, n (world), wp, sky (0..1 openness) and through (0..1, how much key light gets past the leaves)
-// keyDir: name of the uniform holding the direction to the sun. move: GLSL that may push `wp`, given root and hh (height above it)
+// keyDir: name of the uniform holding the direction to the sun. move: GLSL that may push `wp`, given root (the foot of the tree)
 export function plantImpostors(imp, trees, { uniforms = {}, pars = '', light = 'col=alb*(.3+max(n.y,0.)*.7);', move = '', keyDir = null, near = [0, .01], eye = 'cameraPosition', density = .34 } = {}) {
   const g = new THREE.InstancedBufferGeometry(), S = imp.strips, pos = [], idx = [], n = trees.length, T = new Float32Array(n * 4), Z = new Float32Array(n * 3);
   for (let j = 0; j <= S; j++) { pos.push(-1, j, 0, 1, j, 0); if (j < S) idx.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2); }
@@ -82,7 +82,7 @@ void main(){
   vec2 w0=wide(b), w1=wide(b+k), w2=wide(b+1.); float lo=min(w0.x,min(w1.x,w2.x))-.05, hi=max(w0.y,max(w1.y,w2.y))+.05; if(lo>hi||d.y>.8){ float t=d.y>.8?1.:0.; lo=-t; hi=t; }
   vec3 r,u; octBasis(d,r,u); vec3 P=uC+uR*(r*(position.x<0.?max(lo,-1.):min(hi,1.))+u*(position.y/${S}.*2.-1.)), v=P-cam;
   vA=look(b,P,v); vB=look(b+k,P,v); vC=look(b+1.,P,v); fA=vec4(b,b+k); fB=vec4(b+1.,min(1.-f.x,1.-f.y),min(f.x,f.y)); fD=d; vP=P;
-  vec3 h=P*S; vec4 wp=vec4(aT.x+c*h.x+s*h.z,aT.y+h.y,aT.z-s*h.x+c*h.z,1.); vec3 root=aT.xyz; float hh=max(h.y,0.); ${move}
+  vec3 h=P*S; vec4 wp=vec4(aT.x+c*h.x+s*h.z,aT.y+h.y,aT.z-s*h.x+c*h.z,1.); vec3 root=aT.xyz; ${move}
   vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
     fragmentShader: `precision highp float; ${pars} ${FADE_GLSL}
 varying vec4 vA,vB,vC; varying vec3 vP,vW; flat varying vec4 fA; flat varying vec4 fB; flat varying vec3 fD; flat varying vec4 fT; uniform sampler2D tAlb,tNrm; uniform vec3 uKc,uKr; uniform float uR; ${keyDir ? '' : 'const vec3 kUp=vec3(0.,1.,0.);'}
