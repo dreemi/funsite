@@ -4,6 +4,10 @@ import { GI_GLSL, TOP_GLSL, REAL_GLSL } from './gi.js';
 import { GUST_GLSL, LIGHT_GLSL, SHELTER_GLSL, ROAD } from './weather.js';
 
 // Bent grass shows its pale side. Far off, that flash is all you see of a gust, so it grows with distance.
+// living, tired, straw and dead, in drifts across the field and mixed blade by blade. Blades, tufts and bare distance all share it.
+export const GRASS_MIX_GLSL = `vec3 grassMix(vec2 q, float y, float k){ float k1=textureLod(tNoise,q/61.+.2,0.).a, k2=textureLod(tNoise,q/9.+.7,0.).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+(k-.5)*1.15+.42,0.,1.);
+  vec3 c=mix(vec3(.105,.165,.050),vec3(.215,.225,.082),smoothstep(0.,.42,dry)); c=mix(c,vec3(.50,.39,.185),smoothstep(.40,.74,dry)); c=mix(c,vec3(.27,.175,.10),smoothstep(.80,1.,dry)); return mix(c,vec3(.46,.36,.18),smoothstep(.55,1.,y)*.55); }
+`;
 export const SHEEN_GLSL = 'float gustSheen(float g, float d){ return mix(1.,mix(.94,1.62,smoothstep(.42,1.20,g)),smoothstep(18.,75.,d)); }\n';
 
 // flat where you walk and along the highway, rising into low wooded hills far away
@@ -21,9 +25,9 @@ export function makeGround(W, tex, refl) {
     fragmentShader: /* glsl */`
 precision highp float; varying vec3 vW;
 #include <packing>
-uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash, uWet, uClear;
+uniform sampler2D tBolt; uniform mat4 uBoltM; uniform vec3 uBoltC, uBoltD, uBoltH, uBoltG; uniform float uFlash, uWet, uClear, uWarm;
 uniform sampler2D tA,tN,tG,tRefl; uniform mat4 uReflM;
-${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}${SHEEN_GLSL}${REAL_GLSL}
+${GUST_GLSL}${LIGHT_GLSL}${SHELTER_GLSL}${GI_GLSL}${TOP_GLSL}${SHEEN_GLSL}${GRASS_MIX_GLSL}${REAL_GLSL}
 float box(vec2 p, vec2 a, vec2 b){ vec2 c=(a+b)*.5, h=(b-a)*.5, d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 vec2 h22(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 // expanding rings where drops land in standing water
@@ -51,7 +55,7 @@ void main(){
   vec3 soil=texture2D(tG,p/2.7).rgb*vec3(.37,.42,.27)*(.6+.7*nz.b);
   soil=mix(vec3(dot(soil,vec3(.3,.5,.2))),soil,.55)*.8;
   // far off, where single blades are too small to draw, the ground takes the colour of the grass
-  { float k1=texture2D(tNoise,p/61.+.2).a, k2=texture2D(tNoise,p/9.+.7).g, dry=clamp((k1-.42)*1.9+(k2-.5)*.9+.42,0.,1.); vec3 turf=mix(vec3(.12,.17,.055),vec3(.42,.34,.17),smoothstep(.15,.8,dry))*(.45+.5*nz.b); turf*=gustSheen(g,dist); soil=mix(soil,turf,smoothstep(16.,55.,dist)); }
+  float turfy=smoothstep(14.,70.,dist); { vec3 turf=grassMix(p,.8,.5)*(1.15+.55*nz.b)*mix(vec3(1.),vec3(1.0,.77,.48),uClear*uWarm)*gustSheen(g,dist); soil=mix(soil,turf,turfy); }
   // paint, worn by the grain of the asphalt
   float wear=smoothstep(.12,.42,a1.g+nf.b*.35-.12), pt=0., yl=0.;
   if(road<0.){ yl=line(abs(p.y-${ROAD}.)-.14,.055); pt=line(abs(p.y-${ROAD}.)-3.75,.06); }
@@ -94,9 +98,9 @@ float sky=skyE(vec3(p.x,.03,p.y),vec3(0.,1.,0.))/uLift*1.3;
   for(int i=0;i<LAMPS;i++){ vec3 c=lampE(i,vW,l); E+=c*max(l.y,0.); vec3 H=normalize(l+V); float s=mix(60.,260.,pud); S+=c*pow(max(dot(Nn,H),0.),s)*s*.0016*film; }
   if(uSurge>0.) E+=surgeE(vW+vec3(0.,.05,0.),vec3(0.,1.,0.));
   E+=uCandle*candleE(vec3(p.x,.03,p.y),vec3(0.,1.,0.));
-  if(uBoltC.x>.0004){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*uBoltD.y; }
+  if(uBoltC.x>.0004){ vec4 b=uBoltM*vec4(vW+vec3(0.,.03,0.),1.); vec3 q=b.xyz/b.w; float lit=1.; if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){ lit=0.; for(int i=0;i<4;i++) lit+=.25*step(q.z-.0008,unpackRGBAToDepth(texture2D(tBolt,q.xy+(vec2(i&1,i>>1)-.5)*.0009))); } E+=uBoltC*lit*mix(uBoltD.y,mix(.7,.065,uClear)*.8,turfy*(1.-pave)); }
   if(uFlash>.002){ vec3 q=reflect(-V,Nn); S+=uBoltG*pow(max(dot(normalize(q.xz),uBoltH.xz),0.),uBoltH.y*1.6)*smoothstep(0.,.06,q.y)*film*(.4+14.*pow(1.-max(Nn.y*V.y,0.),4.)); }   // the bolt, mirrored in the wet road
-  vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave))*E;
+  vec3 col=alb*mix(1.,.5,wet*pave)*mix(1.,.55,wet*(1.-pave)*(1.-turfy))*E;
   col=mix(col,R,F*film)+S;
   // rain bursting off the ground: a pale fuzz that thickens with distance and runs downwind in streaks
   vec3 glow=mix(uAmb,uZen,.4)*.9; for(int i=0;i<LAMPS;i++) glow+=lampE(i,vW+vec3(0.,.15,0.),l)*.30; if(uSurge>0.) glow+=surgeE(vW+vec3(0.,.15,0.),vec3(0.))*.5;

@@ -21,7 +21,7 @@ uniform float uLift;
 float lift(float e){ return uLift*pow(max(e,0.),.55); }
 float skyE(vec3 p, vec3 n){ vec4 s=skySH(p,n); return lift(max(s.x+2.*dot(s.yzw,n),s.x*.12)); }
 float candleE(vec3 p, vec3 n){ if(!inRoom(p+n*.12)) return 0.; vec3 q=(p+n*.20-uC0)/uC1; if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 0.;
-  vec3 fe=min(q,1.-q)*uC1; float ed=smoothstep(0.,1.,min(fe.x,fe.z));                  // fades out into the office wing
+  vec3 fe=min(q,1.-q)*uC1; float ed=smoothstep(0.,.25,min(fe.x,fe.z));
   vec4 s=texture(tCandleGI,q)*ed; return 1.0*pow(max(s.x+2.*dot(s.yzw,n),s.x*.12),.62); }
 `;
 export const TOP_GLSL = /* glsl */`
@@ -35,7 +35,7 @@ const U = {};
 export async function loadGI(W) {
   const read = async n => {
     const r = await fetch(`assets/${n}.bin`); if (!r.ok) throw Error(n); const b = await r.arrayBuffer(), h = new Float32Array(b, 0, 16), t = new THREE.Data3DTexture(new Uint16Array(b, 64), h[6], h[7], h[8]);
-    t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { t, h };
+    t.userData = { raw: b }; t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { t, h };
   };
   const v = (h, i) => new THREE.Vector3(h[i], h[i + 1], h[i + 2]), one = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); one.type = THREE.HalfFloatType; one.needsUpdate = true;
   const flat = { t: one, h: [0, -999, 0, 1, 1, 1, 1, 1, 1, .5, 0, .25, 0] }, [s, c, m] = await Promise.all(['light_sky', 'light_candle', 'light_rooms'].map(n => read(n).catch(() => flat)));
@@ -43,7 +43,14 @@ export async function loadGI(W) {
     tRoomGI: { value: m.t }, tCandleGI: { value: c.t }, uC0: { value: v(c.h, 0) }, uC1: { value: v(c.h, 3) }, uCandle: { value: new THREE.Vector3() },
     tTop: { value: null }, uTopBox: { value: new THREE.Vector4(-32, -32, 64, 64) }, uTopH: { value: 24 }, uLift: { value: 1.3 } });
   Object.assign(W.U, U);
+  // The rooms were traced with every door shut. What each open door adds is kept separately and mixed in as it swings.
+  const add = (await Promise.all(['front', 'porch'].map(async n => { const r = await fetch(`assets/light_door_${n}.bin`); if (!r.ok) throw Error(n); const b = await r.arrayBuffer(), h = new Uint16Array(b, 0, 8); return { x: h[0], y: h[1], z: h[2], w: h[3], h: h[4], d: h[5], v: new Uint16Array(b, 16) }; })).catch(() => [])), im = m.t.image, shut = im.data?.slice(), F = THREE.DataUtils, was = [0, 0];
+  U.lightDoors = open => {
+    if (!shut || !add.length || open.every((o, i) => Math.abs(o - was[i]) < .001)) return; add.forEach((a, k) => { if (Math.abs(open[k] - was[k]) < .001) return; was[k] = open[k];
+      for (let z = 0; z < a.d; z++) for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (x + y * a.w + z * a.w * a.h) * 4, j = (x + a.x + (y + a.y) * im.width + (z + a.z) * im.width * im.height) * 4; for (let c = 0; c < 4; c++) im.data[j + c] = F.toHalfFloat(F.fromHalfFloat(shut[j + c]) + open[k] * F.fromHalfFloat(a.v[i + c])); } });
+    m.t.needsUpdate = true; };
 }
+export const lightDoors = open => U.lightDoors?.(open);
 
 // Teach a built-in material to use the traced light, and to get wet where the sky can reach it.
 export function giMaterial(m, W) {

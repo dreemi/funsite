@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Weather, PORCH, TOWER, ROAD } from './weather.js';
-import { floorAt, indoors } from './station.js';
+import { floorAt, indoors, DOORS } from './station.js';
 import { SCENES, clock, skyFor } from './presets.js';
 import { makeGround } from './ground.js';
 import { makeRain, makeLeaves } from './rain.js';
 import { makeWorld, makeSky } from './world.js';
 import { makePost } from './post.js';
 import { Sound } from './audio.js';
-import { loadGI, bakeTop } from './gi.js';
+import { loadGI, bakeTop, lightDoors } from './gi.js';
 import { makeBolt } from './bolt.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -68,16 +68,24 @@ async function boot(kept) {
     me.x = Math.max(-48, Math.min(48, me.x)); me.z = Math.max(-26, Math.min(ROAD + 16, me.z)); me.bob += Math.hypot(me.vx, me.vz) * dt;
   };
 
+  // ---- doors: E opens or shuts whichever one you are standing at and facing
+  const near = () => { if (menu > .05) return null; const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, bd = 2.3; for (const d of DOORS) { if (Math.abs(me.fl - d.fl) > 1) continue; const dx = d.x - me.x, dz = d.z - me.z, l = Math.hypot(dx, dz); if (l < bd && (l < .9 || (dx * fx + dz * fz) / l > .45)) { bd = l; best = d; } } return best; };
+  const use = d => { if (!d) return; d.want = d.want ? 0 : 1; if (d.want) sound.door(d, 'open', me); };
+  let lit = 0; const swing = dt => {
+    const d0 = near(), say = d0 ? (d0.want ? 'Close' : 'Open') : ''; if ($('act').dataset.say !== say) { $('act').dataset.say = say; $('act').hidden = !say; if (say) $('actw').textContent = say + ' door'; }
+    let moved = false; for (const d of DOORS) { if (d.t === d.want) continue; const inWay = me.x > d.block[0] - .05 && me.x < d.block[2] + .05 && me.z > d.block[1] - .05 && me.z < d.block[3] + .05 && Math.abs(me.fl - d.fl) < 1; if (!d.want && inWay) { d.want = 1; }      // never shuts on you
+      const was = d.t; d.t = d.want ? Math.min(1, d.t + dt / 1.25) : Math.max(0, d.t - dt / .85); if (!d.want && was > .30 && d.t <= .30) sound.door(d, 'close', me); d.pose(); moved = true; }
+    if (moved) { W.doorsMoved = true; if ((lit += dt) > .07 || DOORS.every(d => d.t === d.want)) { lit = 0; lightDoors([DOORS[0].open, DOORS[1].open]); } } };
   // ---- frame
   let detail = 1, scale = 1, avg = 14, held = 0, mode = saved.quality || 'auto';
   const cap = () => Math.min(devicePixelRatio || 1, 1.5);
   const resize = () => { const w = innerWidth, h = innerHeight, r = Math.min(cap() * scale, 2200 / Math.max(w, 1)); renderer.setPixelRatio(1); renderer.setSize(Math.max(2, w * r | 0), Math.max(2, h * r | 0), false); post.size(Math.max(2, w * r | 0), Math.max(2, h * r | 0)); camera.aspect = w / h; camera.fov = w < h ? 78 : 60; camera.updateProjectionMatrix(); };
-  const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 150000 * detail | 0; world.meadow.geometry.instanceCount = world.meadow.userData.count * detail | 0; post.ao = m !== 'low'; resize(); };
+  const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 190000 * detail | 0; world.meadow.geometry.instanceCount = world.meadow.userData.count * detail | 0; post.ao = m !== 'low'; resize(); };
   addEventListener('resize', resize); quality(mode); refreshEnv();
   const eye = { x: 0, y: 0, z: 0, fov: 1 };
   let gLocal = .5, cover = 0, inside = 0; const bolt = makeBolt(W); let rumble = []; rain.scene.add(bolt.mesh, world.water, world.shine); W.nextFront = 3;
   const step = (dt, draw = true) => {
-    walk(dt); W.update(dt, me); refreshEnv();
+    walk(dt); swing(dt); W.update(dt, me); refreshEnv();
     const g = gLocal = W.gustAt(me.x, me.z), t = W.time, k = calm ? 0 : Math.min(1, W.live.wind / 18) * g * (1 - inside) * (me.fl > 5 ? 1.5 : 1);
     const buf = (a, b) => Math.sin(t * a) * .6 + Math.sin(t * b + 1.3) * .4;
     camera.position.set(me.x, me.y + 1.66 + (calm ? 0 : Math.sin(me.bob * 4.2) * .018), me.z);
@@ -96,7 +104,7 @@ async function boot(kept) {
     camV.subVectors(camera.position, last).divideScalar(Math.max(dt, .001)); if (camV.length() > 12) camV.set(0, 0, 0); camV.multiplyScalar(calm ? 0 : 1); last.copy(camera.position);
     W.U.uEye.value.copy(camera.position); bolt.update(dt, 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y, post.fog.texture); rain.update(dt, eye, camV); leaves.userData.update(dt, camera.position); world.update(dt);
     world.grass.material.uniforms.uPix.value = 2 * Math.tan(eye.fov / 2) / W.U.uRes.value.y;
-    sound.update(W, g, cover, inside, me.yaw, document.hidden);
+    sound.update(W, g, cover, inside, me, document.hidden, DOORS);
     if (draw) { renderer.info.reset(); post.render(world, ground, rain.scene, camera); }
   };
   W.onBolt = b => { sound.thunder(b, me.yaw); bolt.strike(camera.position, b); if (b.dist < 700) rumble.push([W.time + b.dist / 343, b.rod ? 1.7 : Math.min(1, 220 / b.dist)]); };
@@ -105,12 +113,12 @@ async function boot(kept) {
     const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
     avg += (ms - avg) * .04; held += ms;
     if (mode === 'auto' && held > 2500 && !document.hidden) {                 // trade pixels for smoothness, never the other way round
-      if (avg > 21 && scale > .42) { scale = Math.max(.42, scale * .86); held = 0; if (scale < .55) { detail = .6; rain.update.detail = detail; world.grass.geometry.instanceCount = 80000; world.meadow.geometry.instanceCount = world.meadow.userData.count * .6 | 0; } resize(); }
+      if (avg > 21 && scale > .42) { scale = Math.max(.42, scale * .86); held = 0; if (scale < .55) { detail = .6; rain.update.detail = detail; world.grass.geometry.instanceCount = 100000; world.meadow.geometry.instanceCount = world.meadow.userData.count * .6 | 0; } resize(); }
       else if (avg < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); held = 0; resize(); }
     }
     if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); }
   };
-  window.storm = { get menu() { return menu; }, set menu(v) { menu = menuTo = v; if (!v) { Object.assign(W.p, mine); Object.assign(W.live, mine); W.U.uWet.value = 1; } }, THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+  window.storm = { DOORS, use, near, sound, get menu() { return menu; }, set menu(v) { menu = menuTo = v; if (!v) { Object.assign(W.p, mine); Object.assign(W.live, mine); W.U.uWet.value = 1; } }, THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls
@@ -138,7 +146,8 @@ async function boot(kept) {
   view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
   addEventListener('keydown', e => { if (!entered && e.code === 'Enter' && document.activeElement === body) return begin(); if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyK' && !calm) W.strike(me, true, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+    if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyE') use(near()); if (e.code === 'KeyK' && !calm) W.strike(me, true, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
+  $('act').onclick = () => { use(near()); view.focus(); };
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 }
 const start = d => boot(d || {}).catch(e => { console.error(e); fail('The storm could not load. Reload the page to try again.'); });

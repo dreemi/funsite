@@ -2,6 +2,7 @@
 // a gallery outside, and a low office wing with a porch. The building is modelled here and surfaced with
 // scanned textures; everything in it is a scanned model from Poly Haven.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GUST_GLSL, LIGHT_GLSL, DEPTH_GLSL, SHELTER_GLSL, TOWER as T, WING, PORCH } from './weather.js';
 
 const PI = Math.PI, K = Math.tan(PI / 8), COS = Math.cos(PI / 8), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -9,8 +10,16 @@ export const STAIR = { a0: .55, sweep: 3.9, r0: 2.05, r1: 3.25, hole: 1.35 };
 const DOOR = .62, mod = a => ((a % (2 * PI)) + 2 * PI) % (2 * PI);
 
 // ---- where you can stand. Returns a floor height, or null if something is in the way.
+// The three doors. `open` runs 0 shut to 1 wide; `block` is the ground a shut door stands on, [x0, z0, x1, z1].
+export const DOORS = [
+  { id: 'front', fl: 0, x: 0, z: -2.412, block: [-.75, -2.66, .75, -2.06], w: 1.28, h: 2.29, hx: -.64, turn: 0, max: 1.78 },
+  { id: 'porch', fl: 0, x: -4.9, z: -3.312, block: [-5.5, -3.55, -4.3, -2.95], w: .99, h: 2.15, hx: -5.395, turn: 0, max: 1.62 },
+  { id: 'gallery', fl: 6.9, glass: true, x: 3.86, z: -6, block: [3.56, -6.65, 4.16, -5.35], w: 1.04, h: 2.17, hz: -5.48, turn: Math.PI / 2, max: 1.72 }
+].map(d => ({ ...d, open: 0, want: 0, t: 0 }));
+const within = (d, x, z, pad = 0) => x > d.block[0] - pad && x < d.block[2] + pad && z > d.block[1] - pad && z < d.block[3] + pad;
 const DESK = [-1.15, -7.25, 1.15, -6.05];
 export function floorAt(x, z, y) {
+  for (const d of DOORS) if (d.open < .55 && Math.abs(y - d.fl) < 1 && within(d, x, z)) return null;
   const dx = x - T.x, dz = z - T.z, r = Math.hypot(dx, dz), a = mod(Math.atan2(dx, dz)), S = STAIR, pick = [];
   if (y < 3 && r > 3.2 && x > -13.75 && x < -2.45 && z > -9.75 && z < -2.65) {            // the office wing
     if (Math.abs(z + 6) < .36 && x > -4.7) return .04;                                     // through from the tower
@@ -40,7 +49,7 @@ export function buildStation(W, tex, glb, kit) {
   // scanned surfaces; the number is how many metres one tile of the texture covers
   const mk = (n, c, metres, r = .7, m = 0) => { const q = std(c, r, m, { map: tex[n + '_c'], normalMap: tex[n + '_n'] }); q.userData.k = metres; return q; }, gain = (r, g, b) => new THREE.Color(r, g, b);
   const brick = std('#c2aea4', .72, 0, { map: tex.brick_c, normalMap: tex.brick_n }); brick.userData.k = 1.7;
-  const stone = mk('conc', '#bdb5a2', 2.4), roofM = mk('slate', gain(1.0, 1.05, 1.1), 2.2, .5), trim = mk('metal', gain(1.0, 1.1, 1.05), 1.1, .45, .2), soffit = mk('ceil', gain(1.6, 1.55, 1.45), 1.9), doorM = mk('door', '#b9b4aa', 1.4, .6);
+  const stone = mk('conc', '#bdb5a2', 2.4), roofM = mk('slate', gain(1.0, 1.05, 1.1), 2.2, .5), trim = mk('metal', gain(1.0, 1.1, 1.05), 1.1, .45, .2), soffit = mk('ceil', gain(1.6, 1.55, 1.45), 1.9), doorM = std('#7d8a78', .62, 0, { map: tex.door_c, normalMap: tex.door_n }), brass = std('#e0bd7c', .38, .30, { map: tex.metal_c });
   const iPl = inner(mk('plaster', '#a4957f', 2.2, .85)), iWood = inner(mk('wood', '#b3a294', 1.1, .5)), iSteel = inner(mk('metal', '#a3a69f', .8, .5, .4)), iCeil = inner(mk('ceil', gain(1.25, 1.12, .98), 1.9)), iFloor = inner(mk('floor', gain(1.15, 1.13, 1.1), 1.9, .55));
   const M4 = (...a) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a[3] || 0, a[4] || 0, a[5] || 0, 'YXZ')).setPosition(a[0], a[1], a[2]);
   // put something on face f of the octagon: u along it, y up, ap out from the centre
@@ -70,7 +79,7 @@ export function buildStation(W, tex, glb, kit) {
       if (!door) { place(B(ww + .2, .10, .16), stone, u, y - .05, .02); place(B(ww + .24, .16, .1), stone, u, y + h + .08, .005);
         pane(q(u - ww / 2, y), q(u + ww / 2, y), q(u + ww / 2, y + h), q(u - ww / 2, y + h));
         for (const e of [-ww / 2, 0, ww / 2]) place(B(.045, h, .06), trim, u + e, y + h / 2, -.15); for (let i = 0; i <= 3; i++) place(B(ww, .04, .06), trim, u, y + h * i / 3, -.15); }
-      else { doors.push([q(u - ww / 2, y), q(u + ww / 2, y), q(u + ww / 2, y + h), q(u - ww / 2, y + h)]); for (const e of [-ww / 2 - .06, ww / 2 + .06]) place(B(.14, h + .1, .36), stone, u + e, (h + .1) / 2, -.1); place(B(ww + .26, .2, .36), stone, u, h + .1, -.1); base(x, u - ww / 2 - .1); x = u + ww / 2 + .1; }
+      else { doors.push([doors.length, q(u - ww / 2, y), q(u + ww / 2, y), q(u + ww / 2, y + h), q(u - ww / 2, y + h)]); for (const e of [-ww / 2 - .06, ww / 2 + .06]) place(B(.14, h + .1, .36), stone, u + e, (h + .1) / 2, -.1); place(B(ww + .26, .2, .36), stone, u, h + .1, -.1); base(x, u - ww / 2 - .1); x = u + ww / 2 + .1; }
     }
     base(x, w);
   };
@@ -83,8 +92,6 @@ export function buildStation(W, tex, glb, kit) {
   lathe([[T.r - .01, 5.92], [T.r + .06, 6.05], [T.r + .24, 6.25], [T.r + .62, 6.48], [T.r + 1.15, 6.64], [T.deckR, 6.70], [T.deckR + .04, 6.72], [T.deckR + .04, 6.88], [T.deckR - .06, 6.90], [T.r - .1, 6.90]], stone);
   const plaque = canvasTex(512, 320, (g, w, h) => { g.drawImage(tex.metal_c.image, 0, 0, 512, 320, 0, 0, w, h); g.fillStyle = 'rgba(70,64,48,.62)'; g.fillRect(0, 0, w, h); g.strokeStyle = g.fillStyle = '#cbbf98'; g.lineWidth = 6; g.strokeRect(16, 16, w - 32, h - 32); g.textAlign = 'center'; g.font = FONT(66, 800); g.fillText('PRAIRIE', w / 2, 100); g.fillText('WEATHER STATION', w / 2, 176, w - 68); g.font = FONT(50, 600); g.fillText('EST. 1948', w / 2, 256); });
   face(plane(.62, .39), std('#ffffff', .6, 0, { map: plaque }), 0, 1.15, 1.5, T.r + .012);
-  // open door, folded back against the wall inside
-  const dg = B(1.16, 2.24, .05); dg.translate(-.58, 1.14, 0); put(dg, doorM, T.x - DOOR + .03, 0, T.z + T.r - .3, -1.25);
 
   // ---- weather room: walls to desk height, then glass that leans out
   const S0 = 7.72, S1 = 10.12, at = (f, k, t) => { const ap = T.r + .6 * t, a = f * PI / 4, u = k * ap * K; return V(T.x + ap * Math.sin(a) + u * Math.cos(a), S0 + (S1 - S0) * t, T.z + ap * Math.cos(a) - u * Math.sin(a)); };
@@ -93,7 +100,7 @@ export function buildStation(W, tex, glb, kit) {
     for (const [c, len] of door ? [[-.68, .64], [.68, .64]] : [[0, 2]]) { face(B(w * len / 2, S0 - T.deck, .1), trim, f, c * T.r * K, (S0 + T.deck) / 2, T.r - .05); face(B(w * len / 2 * .97, S0 - T.deck, .05), iWood, f, c * T.r * K * .97, (S0 + T.deck) / 2, T.r - .13); face(B(w * len / 2, .07, .26), iWood, f, c * T.r * K * .98, S0, T.r - .1); }
     ks.forEach((k, i) => { beam(at(f, k, door && (i === 1 || i === 2) ? -.34 : 0), at(f, k, 1), i % 3 ? .05 : .11, trim, .10); });
     beam(at(f, -1, 1), at(f, 1, 1), .12, trim); if (!door) beam(at(f, -1, 0), at(f, 1, 0), .07, trim); else { beam(at(f, -.36, .6), at(f, .36, .6), .07, trim); beam(at(f, -1, 0), at(f, -.36, 0), .07, trim); beam(at(f, .36, 0), at(f, 1, 0), .07, trim); }
-    for (let i = 0; i < 3; i++) { const lo = door && i === 1 ? .6 : 0; if (lo) doors.push([at(f, ks[1], -.34), at(f, ks[2], -.34), at(f, ks[2], .6), at(f, ks[1], .6)]); pane(at(f, ks[i], lo), at(f, ks[i + 1], lo), at(f, ks[i + 1], 1), at(f, ks[i], 1)); }
+    for (let i = 0; i < 3; i++) { const lo = door && i === 1 ? .6 : 0; if (lo) doors.push([9, at(f, ks[1], -.34), at(f, ks[2], -.34), at(f, ks[2], .6), at(f, ks[1], .6)]); pane(at(f, ks[i], lo), at(f, ks[i + 1], lo), at(f, ks[i + 1], 1), at(f, ks[i], 1)); }
     // gallery rail
     for (let i = 0; i < 4; i++) { const u = (i / 4 * 2 - 1), a = f * PI / 4, ap = T.deckR - .1, p = V(T.x + ap * Math.sin(a) + u * ap * K * Math.cos(a), T.deck, T.z + ap * Math.cos(a) - u * ap * K * Math.sin(a)); beam(p, p.clone().setY(T.deck + 1.05), .035, trim); }
     for (const h of [.35, .7, 1.05]) { const a = f * PI / 4, ap = T.deckR - .1, p = s => V(T.x + ap * Math.sin(a) + s * ap * K * Math.cos(a), T.deck + h, T.z + ap * Math.cos(a) - s * ap * K * Math.sin(a)); beam(p(-1), p(1), h > 1 ? .055 : .025, trim); }
@@ -103,6 +110,25 @@ export function buildStation(W, tex, glb, kit) {
   // the lightning rod: a tapered steel point on the roof, with its earth cable running down the slates and the wall
   put(new THREE.CylinderGeometry(.022, .055, 2.5, 10), iSteel, T.x, 13.35, T.z); put(new THREE.CylinderGeometry(.10, .16, .16, 12), trim, T.x, 12.16, T.z); put(new THREE.SphereGeometry(.10, 16, 12), iSteel, T.x, 13.5, T.z);
   { const a = PI / 8 * 7, q = (r, y) => V(T.x + r * Math.sin(a), y, T.z + r * Math.cos(a)), run = [q(.10, 12.22), q(3.0, 11.42), q(T.roofR / COS + .06, 10.56), q(T.roofR / COS + .06, 10.2), q(4.75, 10.06), q(T.r / COS + .10, 6.2), q(T.r / COS + .10, 0)]; for (let i = 1; i < run.length; i++) beam(run[i - 1], run[i], .028, iSteel); }
+  // an upright frame boxed through the leaning glass, for the door to the gallery
+  for (const u of [-.60, .60]) face(B(.13, 2.30, .66), trim, 2, u, T.deck + 1.15, 3.98); face(B(1.33, .13, .66), trim, 2, 0, T.deck + 2.26, 3.98); face(B(1.08, .03, .5), trim, 2, 0, T.deck + .015, 3.95);
+  // ---- doors: cut from one scan of a real door. Six panes of glass at the top of the tower, six wooden panels below
+  const leafX = [69, 123, 241, 268, 389, 439], leafY = [10, 61, 256, 281, 475, 502, 696, 1022], clearM = new THREE.MeshPhysicalMaterial({ color: '#0a0f0e', roughness: .06, transparent: true, opacity: .15, side: THREE.DoubleSide, depthWrite: false }); clearM.userData.noDirect = true;
+  for (const d of DOORS) {
+    const L = new THREE.Group(), parts = [], X = p => (p - leafX[0]) / (leafX[5] - leafX[0]) * d.w, Y = p => (1 - (p - leafY[0]) / (leafY[7] - leafY[0])) * d.h;
+    const piece = (x0, x1, y0, y1, th, src) => { const a = X(x0), b = X(x1), lo = Y(y1), hi = Y(y0), g = B(b - a, hi - lo, th).toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const fx = p.getX(i) / (b - a) + .5, fy = .5 - p.getY(i) / (hi - lo), s = src || [x0, x1, y0, y1]; uv.setXY(i, (s[0] + (s[1] - s[0]) * fx) / 512, 1 - (s[2] + (s[3] - s[2]) * fy) / 1024); } g.translate((a + b) / 2, (lo + hi) / 2, 0); parts.push(g); };
+    piece(69, 123, 10, 1022, .046); piece(389, 439, 10, 1022, .046); piece(241, 268, 61, 696, .040); for (const [a, b] of [[10, 61], [256, 281], [475, 502], [696, 1022]]) piece(123, 389, a, b, .044);
+    for (const [y0, y1] of [[61, 256], [281, 475], [502, 696]]) for (const [x0, x1] of [[123, 241], [268, 389]]) {
+      if (d.glass) { const g = new THREE.Mesh(plane(X(x1) - X(x0), Y(y0) - Y(y1)), clearM); g.position.set((X(x0) + X(x1)) / 2, (Y(y0) + Y(y1)) / 2, 0); g.renderOrder = 3; L.add(g); }
+      else piece(x0, x1, y0, y1, .018, [130, 385, 712 + (x0 > 200 ? 90 : 0), 860 + (x0 > 200 ? 90 : 0)]);
+    }
+    L.add(new THREE.Mesh(mergeGeometries(parts), doorM));
+    const fit = [], kx = d.w - .068, ky = 1.02, knob = [[.0, .062], [.017, .060], [.026, .050], [.028, .040], [.022, .030], [.011, .024], [.010, .008], [.027, .006], [.029, .0]].reverse().map(p => new THREE.Vector2(...p));
+    for (const s of [1, -1]) { const g = new THREE.LatheGeometry(knob, 22).rotateX(s * PI / 2); g.translate(kx, ky, s * .023); fit.push(g.toNonIndexed()); const e = B(.040, .150, .006).toNonIndexed(); e.translate(kx, ky - .055, s * .025); fit.push(e); }
+    for (const y of [.25, d.h / 2, d.h - .25]) { const g = new THREE.CylinderGeometry(.012, .012, .10, 10).toNonIndexed(); g.translate(-.004, y, -.026); fit.push(g); }
+    L.add(new THREE.Mesh(mergeGeometries(fit), brass)); L.position.set(d.hx ?? d.x, d.fl + (d.fl ? .03 : .045), d.hz ?? d.z); scene.add(L); d.leaf = L;
+    d.pose = () => { const e = d.t * d.t * (3 - 2 * d.t); d.open = e; L.rotation.y = d.turn + e * d.max; }; d.pose();
+  }
   // deck with the stairwell cut out of it
   const S = STAIR, aE = S.a0 + S.sweep, dk = oct(new THREE.Shape(), T.r - .05), hole = new THREE.Path(), hp = (a, r) => [r * Math.sin(a), -r * Math.cos(a)];
   for (let i = 0; i <= 12; i++) hole[i ? 'lineTo' : 'moveTo'](...hp(aE - S.hole + S.hole * i / 12, S.r1 + .05)); for (let i = 12; i >= 0; i--) hole.lineTo(...hp(aE - S.hole + S.hole * i / 12, S.r0 - .02)); hole.closePath(); dk.holes.push(hole);
@@ -159,7 +185,6 @@ void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}
   fan(rp(L0, e0), rp(-2.02, e0), rp(-3.86, -4.385), rp(-3.86, wz), rp(R0, wz)); fan(rp(L0, e1), rp(R0, wz), rp(-3.86, wz), rp(-3.86, -7.615), rp(-1.62, -9.9), rp(-1.62, e1)); fan(rp(L0, e1), rp(L0, e0), rp(R0, wz));
   const rg = new THREE.BufferGeometry().setFromPoints(tri); rg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(tri.length * 2), 2)); rg.computeVertexNormals(); put(rg, both(roofM));
   for (const [e, r2] of [[e0 - .02, -2.05], [e1 + .02, -1.65]]) put(B(r2 - L0, .16, .05), trim, (L0 + r2) / 2, 3.0, e); put(B(.05, .16, e0 - e1), trim, L0 + .02, 3.0, (e0 + e1) / 2);
-  { const g = B(.9, 2.1, .05); g.translate(.45, 1.08, 0); put(g, doorM, -4.9 - .45, 0, z1 - .3, 1.2); }
   // boarded eaves: they close the space between the top of the walls and the underside of the slates
   out([[L0, e0], [-2.02, e0], [-3.88, -4.385], [-3.88, -7.615], [-1.62, -9.88], [-1.62, e1], [L0, e1]], 2.972, .03, soffit, 1.9);
   // lead flashing where the slates meet the tower
@@ -172,6 +197,7 @@ void main(){ float r=length(vP); vec2 p=vec2(${T.x.toFixed(1)},${T.z.toFixed(1)}
   // someone was on watch here
   const f0 = .04; prop('painted_wooden_table', -8.4, f0, -4.05, 0, .82); solid(-9.4, -4.55, -7.4, -3.4); prop('painted_wooden_chair_02', -8.1, f0, -4.95, .2); solid(-8.4, -5.2, -7.8, -4.7);
   prop('desk_lamp_arm_01', -9.1, f0 + .79, -3.8, 1.0); prop('binder_notebook', -8.3, f0 + .79, -4.2, PI);
+  const dx = -7.92, dz = -3.86, topC = candleAt(dx, f0 + .79, dz);      // and one on the office desk
   prop('wooden_bookshelf_worn', -7.7, f0, -8.8, 0); for (const [x, y] of [[-8.3, 1.29], [-8.0, .985], [-7.75, .69]]) prop('book_encyclopedia_set_01', x, f0 + y, -8.8, 0);
   prop('WoodenTable_03', -9.5, f0, -8.78, 0); prop('Television_01', -9.5, f0 + .83, -8.8, .1); prop('painted_wooden_cabinet', -11.0, f0, -8.8, 0); solid(-11.7, -9.2, -6.95, -8.5);
   prop('Rockingchair_01', -11.3, f0, -4.7, 2.5); solid(-11.7, -5.1, -10.9, -4.3); prop('vintage_day_bed', -12.6, f0, -7.0, PI / 2); solid(-13.1, -8.05, -12.1, -5.95);
@@ -204,10 +230,11 @@ void main(){ if(sceneDist(gl_FragCoord.xy/uRes)<vZ-.05||vZ>14.) discard; float w
   if(a<.02) discard; float near=smoothstep(8.,2.2,vZ); vec3 sky=mix(uAmb,uZen,.2), c=mix(sky*1.25,sky*.16,smoothstep(-.75,.55,n.y)); c+=sky*1.6*smoothstep(.35,.0,length(n-vec2(-.3,-.45)));
   a*=near*.85; gl_FragColor=vec4(c*a,a); }` })); water.frustumCulled = false; water.renderOrder = 50;
   // every window and doorway, blinding white from outside after a direct hit
-  const bv = []; for (const [a, b, c, d] of [...glassPanes, ...doors]) bv.push(a, b, c, a, c, d);
-  const blaze = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(bv), new THREE.ShaderMaterial({ uniforms: W.U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    vertexShader: 'varying vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: `precision highp float; varying vec3 vW; uniform float uSurge; ${GUST_GLSL}${SHELTER_GLSL} void main(){ if(indoors(cameraPosition)) discard; float n=texture2D(tNoise,vec2(uTime*.7,vW.y*.02)).b; gl_FragColor=vec4(vec3(.86,.94,1.)*uSurge*(17.+8.*n),0.); }` })); blaze.frustumCulled = false; blaze.renderOrder = 6; blaze.visible = false; scene.add(blaze);
+  const bv = [], bw = []; for (const [k, a, b, c, d] of [...glassPanes.map(p => [9, ...p]), ...doors]) { bv.push(a, b, c, a, c, d); for (let i = 0; i < 6; i++) bw.push(k); }
+  const bg = new THREE.BufferGeometry().setFromPoints(bv); bg.setAttribute('aK', new THREE.Float32BufferAttribute(bw, 1));
+  const blaze = new THREE.Mesh(bg, new THREE.ShaderMaterial({ uniforms: { ...W.U, uDoor: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'attribute float aK; uniform vec2 uDoor; varying float vK; varying vec3 vW; void main(){ vK=aK<.5?uDoor.x:aK<1.5?1.:aK<3.5?uDoor.y:1.; vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader: `precision highp float; varying float vK; varying vec3 vW; uniform float uSurge; ${GUST_GLSL}${SHELTER_GLSL} void main(){ if(indoors(cameraPosition)) discard; float n=texture2D(tNoise,vec2(uTime*.7,vW.y*.02)).b; gl_FragColor=vec4(vec3(.86,.94,1.)*uSurge*vK*(17.+8.*n),0.); }` })); blaze.frustumCulled = false; blaze.renderOrder = 6; blaze.visible = false; scene.add(blaze);
   // The candle and its table, properly mirrored in the panes: each pixel of glass follows its reflected ray back into the room
   const shine = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: { ...W.U, uF: { value: new THREE.Vector3(cx, top + .012, cz) }, uTab: { value: new THREE.Vector4(T.x, tz, .57, .35) }, uTy: { value: new THREE.Vector2(ty, T.deck) }, tWood: { value: tex.wood_c }, tFloor: { value: tex.floor_c } },
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -229,5 +256,5 @@ void main(){ vec3 C=cameraPosition-vec3(${T.x.toFixed(1)},0.,${T.z.toFixed(1)});
   // old glass is never quite flat, and has two faces, so the image wavers and doubles
   vec2 g=vec2(dot(vW.xz,normalize(vec2(-N.z,N.x))),vW.y); vec2 wv=(texture2D(tNoise,g*.33).rg-.5)*.012+(texture2D(tNoise,g*1.3+.4).rg-.5)*.0022; vec3 T1=normalize(cross(N,vec3(0.,1.,0.))); vec3 Nw=normalize(N+T1*wv.x+vec3(0.,wv.y,0.));
   vec3 R=reflect(V,Nw); float px=fwidth(dot(uF-vW,T1))*.0+vZ*.0011+.0009*length(uF-vW); vec3 c=room(vW,R,px)*.62+room(vW-N*.006+V*.007/max(cs,.2),R,px)*.38; gl_FragColor=vec4(min(c*F*1.5,vec3(60.)),0.); }` })); shine.frustumCulled = false; shine.renderOrder = 40;
-  return { water, shine, blaze, props, candle: new THREE.Vector3(cx, top + .02, cz), candleB: new THREE.Vector3(hx, topB + .02, hz) };
+  return { water, shine, blaze, props, candle: new THREE.Vector3(cx, top + .02, cz), candleB: new THREE.Vector3(hx, topB + .02, hz), candleC: new THREE.Vector3(dx, topC + .02, dz) };
 }

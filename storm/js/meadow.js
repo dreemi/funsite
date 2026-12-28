@@ -13,19 +13,20 @@ function photographTufts(seed) {
 }
 
 // place(x, z) says whether grass may grow there; ground(x, z) is its height
-export function makeMeadow({ uniforms, pars, colour, light, seed, place, ground, reach = 250, count = 66000, centre = [2, 14] }) {
+export function makeMeadow({ uniforms, pars, colour, light, seed, place, ground, reach = 250, count = 64000, farReach = 660, farCount = 52000, centre = [2, 14] }) {
   let s = 1357; const r = () => (s = (s * 48271) % 2147483647) / 2147483647, L = [];
   for (let i = 0; i < count * 6 && L.length < count; i++) { const d = Math.pow(r(), .72) * reach, a = r() * 6.28318, x = centre[0] + Math.cos(a) * d, z = centre[1] + Math.sin(a) * d; if (place(x, z)) L.push([x, ground(x, z), z, d, r()]); }
+  for (let i = 0, n = 0; i < farCount * 3 && n < farCount; i++) { const d = reach * .62 + Math.pow(r(), .74) * (farReach - reach * .62), a = r() * 6.28318, x = centre[0] + Math.cos(a) * d, z = centre[1] + Math.sin(a) * d; if (place(x, z)) { L.push([x, ground(x, z), z, d, r()]); n++; } }      // sparser and wider, over the hills
   L.sort((p, q) => p[3] - q[3]); const A = new Float32Array(L.length * 4), D = new Float32Array(L.length); L.forEach(([x, y, z, d, k], i) => { A.set([x, y, z, k], i * 4); D[i] = d; });
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, .55, 0, 1, .55, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]);
   g.setAttribute('aT', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('aD', new THREE.InstancedBufferAttribute(D, 1)); g.instanceCount = L.length;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, tTuft: { value: photographTufts(seed) } },
     vertexShader: `attribute vec4 aT; attribute float aD; varying vec3 vC; varying vec2 vB; varying float vS,vX; ${pars} ${colour}
-void main(){ vec3 b=aT.xyz; vec2 q=b.xz; vec4 at=viewMatrix*vec4(b,1.); if(at.z>4.||abs(at.x)*projectionMatrix[0][0]>max(-at.z,0.)+9.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float y=position.y, d=distance(b,cameraPosition), wide=mix(.7,3.4,smoothstep(35.,210.,aD)); vec3 v=normalize(b-cameraPosition), side=normalize(vec3(-v.z,0.,v.x)); q+=side.xz*position.x*wide;      // both ends of a card take the wind and colour of where they stand, so neighbours match
-  float g=gustAt(q), H=(.98+.50*textureLod(tNoise,q/17.,0.).a)*(.85+.4*aT.w)*mix(.6,1.,smoothstep(11.,30.,length(q-vec2(2.,-2.))))*smoothstep(0.,9.,d-24.-14.*fract(aT.w*7.)); if(H<.03){ gl_Position=vec4(2.,2.,2.,1.); return; }
+void main(){ vec3 b=aT.xyz; vec2 q=b.xz; vec4 at=viewMatrix*vec4(b,1.); if(at.z>4.||abs(at.x)*projectionMatrix[0][0]>max(-at.z,0.)+20.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float y=position.y, d=distance(b,cameraPosition), wide=mix(.7,3.4,smoothstep(35.,210.,aD))+5.5*smoothstep(170.,600.,aD); vec3 v=normalize(b-cameraPosition), side=normalize(vec3(-v.z,0.,v.x)); q+=side.xz*position.x*wide;      // both ends of a card take the wind and colour of where they stand, so neighbours match
+  float g=gustAt(q), H=(.98+.50*textureLod(tNoise,q/17.,0.).a)*(.85+.4*aT.w)*mix(.6,1.,smoothstep(11.,30.,length(q-vec2(2.,-2.))))*(1.+.7*smoothstep(200.,600.,aD))*smoothstep(0.,14.,d-20.-46.*pow(fract(aT.w*7.),1.4))*(1.-smoothstep(0.,60.,aD-480.-120.*fract(aT.w*23.))); if(H<.03){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float l=(.25+1.15*g+.12*g*sin(uTime*5.+q.x*.8+aT.w*6.))*min(uWind*.085,1.7), th=min(l*(.35+.65*y),1.25);
-  vec3 p=b+vec3(uDir.x*sin(th),cos(th),uDir.y*sin(th))*y*H+side*position.x*wide; p.y-=.06;
+  vec3 p=b+vec3(uDir.x*sin(th),cos(th),uDir.y*sin(th))*y*H+side*position.x*wide; p.y-=.06+.25*smoothstep(150.,300.,aD);
   vec3 c=meadowColour(q,y,.5+.22*(aT.w-.5))*gustSheen(g,d), E=${light};
   vC=c*E; vS=y; vX=position.x; vB=vec2((floor(aT.w*3.99)+.5+.5*position.x*min(wide/2.4,1.))*.25,y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `precision highp float; varying vec3 vC; varying vec2 vB; varying float vS,vX; uniform sampler2D tTuft;

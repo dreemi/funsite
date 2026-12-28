@@ -21,8 +21,10 @@ One noise map slides downwind across the world. The rain, mist, ground spray, pu
 
 **Run it:** serve the repository folder (`python3 -m http.server`) and open `/storm/`. There is no build step.
 
-**If you move a wall, window or the candle:** the light in `assets/light_*.bin` is traced ahead of time, so it has to be traced again. `tools/bake.cpp` does that from a list of the building's triangles; the exact input is described at the top of the file.
+**If you move a wall, window, door or candle:** the light in `assets/light_*.bin` is traced ahead of time, so it has to be traced again. `tools/bake.cpp` does that from a list of the building's triangles; the exact input is described at the top of the file.
 
-**Keys:** WASD walk, Shift run, G squall, L lightning, K direct hit on the tower, T tune, H hide, M menu.
+**Keys:** WASD walk, Shift run, E open or shut a door, G squall, L lightning, K direct hit on the tower, T tune, H hide, M menu.
 
 **Time and sky:** `time` runs from 2 pm through sunset (0.3) to the small hours and `rain` decides how much cloud there is (`skyFor`). The light for each hour is a row in `OPEN` in `js/presets.js`.
+
+**Doors:** `DOORS` in `js/station.js`. The rooms are lit as if every door were shut, and `assets/light_door_*.bin` holds the daylight each open one adds. Outdoor sound is one bus in `js/audio.js` that reaches you through the walls and, separately, through each open door.
