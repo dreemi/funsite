@@ -10,7 +10,8 @@
 <meta property="og:image" content="https://blakekruse.com/img/sky-0-wide.jpg">
 <meta property="og:url" content="https://blakekruse.com/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23171a21'/%3E%3Cg fill='none' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10 20a5 5 0 0 1-.6-10 7 7 0 0 1 13.4-.4A5.3 5.3 0 0 1 22.5 20' stroke='%2366c0f4'/%3E%3Cpath d='M17 14l-4 6.500h5L14.5 27' stroke='%23e7b84a'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -101,6 +102,7 @@ h1 { font: 700 38px/1.05 var(--display); color: #fff; }
 .post p + p { margin-top: 10px; }
 .post p { max-width: 68ch; }
 .shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--bg-deep); border-radius: 4px; margin-top: 16px; }
+.shot.wide { aspect-ratio: 16 / 10; }
 .thumbs { display: flex; gap: 8px; margin-top: 8px; }
 .thumbs button { flex: 0 1 112px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 3px; overflow: hidden; opacity: .6; background: var(--bg-deep); }
 .thumbs button:hover { opacity: 1; }
@@ -205,11 +207,11 @@ h1 { font: 700 38px/1.05 var(--display); color: #fff; }
           <h2>Calf</h2>
           <p>A first-person game set in an empty Wall Street hedge fund at 3 am in 2037. The lights are off, the screens are on, and nearly everything can be picked up, thrown or broken. No enemies yet.</p>
           <p>It runs in the browser on a computer with a mouse and keyboard. It's about 55 MB, so give it a minute.</p>
-          <img class="shot" src="calf-1.jpg" alt="A dark trading floor ringed by a glowing stock ticker, seen from the stairs, with a black revolver in hand" loading="lazy">
+          <img class="shot wide" src="img/calf-floor.jpg" alt="The main trading floor from the top of the stairs: papers everywhere, curved desks, and a glowing stock ticker running around the walls" loading="lazy">
           <div class="thumbs">
-            <button data-alt="A dark trading floor ringed by a glowing stock ticker"><img src="calf-1.jpg" alt="Trading floor"></button>
-            <button data-alt="A prosthetic forearm with a small screen showing the time and your health"><img src="calf-2.jpg" alt="Wrist screen"></button>
-            <button data-alt="A monitor with a bullet hole through it, between two that still work"><img src="calf-3.jpg" alt="Broken monitor"></button>
+            <button data-alt="The main trading floor from the top of the stairs: papers everywhere, curved desks, and a glowing stock ticker running around the walls"><img src="img/calf-floor.jpg" alt="Main floor"></button>
+            <button data-alt="The office floor at night: rows of lit trading screens, one desk lamp on, and rain on the windows"><img src="img/calf-office.jpg" alt="Offices"></button>
+            <button data-alt="The dining floor: round tables with white cloths, lit by candles, with the city in the rain outside"><img src="img/calf-dining.jpg" alt="Dining floor"></button>
           </div>
           <div class="acts"><span class="with">three.js and Blender, with Claude</span><a class="btn quiet" href="https://github.com/dreemi/calf">Source</a><a class="btn" href="calf/index.html">Play Calf</a></div>
         </article>
