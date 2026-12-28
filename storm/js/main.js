@@ -12,8 +12,12 @@ import { loadGI, bakeTop, lightDoors } from './gi.js';
 import { makeBolt } from './bolt.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Backdrop mode (storm/?backdrop): the home page shows this page behind itself. No menu, lighter graphics, and the
+// home page picks the weather by sending { storm: 'weather' | 'enter' }. We send back { storm: 'ready' | 'wind' | 'left' | 'fail' }.
+const BACK = new URLSearchParams(location.search).has('backdrop') && parent !== window, tell = (storm, more) => { if (BACK) parent.postMessage({ storm, ...more }, '*'); };
+if (BACK) document.documentElement.classList.add('backdrop');
 const KEY = 'storm-settings', load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const fail = m => { document.body.className = 'failed'; $('msg').textContent = m; };
+const fail = m => { document.body.className = 'failed'; $('msg').textContent = m; tell('fail'); };
 
 async function boot(kept) {
   let renderer;
@@ -54,7 +58,8 @@ async function boot(kept) {
   if (kept?.me) Object.assign(me, kept.me);
   const move = { x: 0, y: 0 };
   // the menu's own viewpoint, and how much of it we are using (1 menu, 0 you)
-  const shot = { p: new THREE.Vector3(27.5, 2.35, 21.5), at: new THREE.Vector3(-9, 5.2, 2), q: new THREE.Quaternion(), m: new THREE.Matrix4(), v: new THREE.Vector3() }; let menu = 1, menuTo = 1;
+  const shot = { p: new THREE.Vector3(27.5, 2.35, 21.5), at: new THREE.Vector3(-9, 5.2, 2), q: new THREE.Quaternion(), m: new THREE.Matrix4(), v: new THREE.Vector3() }; let menu = 1, menuTo = 1, idle = SCENES.calm;       // idle: the weather while nobody is playing
+  if (BACK || location.hash.includes('still')) shot.at.set(-9, 2.2, 2);                      // tilt down a little, so the tower stands clear above the page
   const walk = dt => {
     if (menu > .15) { me.vx = me.vz = 0; return; }
     const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); let f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - move.y, s = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + move.x;
@@ -81,7 +86,8 @@ async function boot(kept) {
   const cap = () => Math.min(devicePixelRatio || 1, 1.5);
   const resize = () => { const w = innerWidth, h = innerHeight, r = Math.min(cap() * scale, 2200 / Math.max(w, 1)); renderer.setPixelRatio(1); renderer.setSize(Math.max(2, w * r | 0), Math.max(2, h * r | 0), false); post.size(Math.max(2, w * r | 0), Math.max(2, h * r | 0)); camera.aspect = w / h; camera.fov = w < h ? 78 : 60; camera.updateProjectionMatrix(); };
   const quality = m => { mode = m; [scale, detail] = { auto: [.85, 1], high: [1, 1], low: [.5, .55] }[m]; rain.update.detail = detail; world.grass.geometry.instanceCount = 190000 * detail | 0; world.meadow.geometry.instanceCount = world.meadow.userData.count * detail | 0; post.ao = m !== 'low'; resize(); };
-  addEventListener('resize', resize); quality(mode); refreshEnv();
+  const backdrop = () => { quality('low'); mode = 'backdrop'; scale = .6; resize(); };       // behind a page of text: fewer pixels, 30 frames a second
+  addEventListener('resize', resize); if (BACK) { const m = mode; backdrop(); mode = m; } else quality(mode); refreshEnv(); let chosen = mode;
   const eye = { x: 0, y: 0, z: 0, fov: 1 };
   let gLocal = .5, cover = 0, inside = 0; const bolt = makeBolt(W); let rumble = []; rain.scene.add(bolt.mesh, world.water, world.shine); W.nextFront = 3;
   const step = (dt, draw = true) => {
@@ -110,35 +116,44 @@ async function boot(kept) {
   W.onBolt = b => { sound.thunder(b, me.yaw); bolt.strike(camera.position, b); if (b.dist < 700) rumble.push([W.time + b.dist / 343, b.rod ? 1.7 : Math.min(1, 220 / b.dist)]); };
   let prev = 0, ui = 0;
   const loop = now => {
-    const ms = Math.min(100, now - prev); prev = now; step(Math.min(.05, ms / 1000));
-    avg += (ms - avg) * .04; held += ms;
+    const behind = BACK && menuTo && menu > .99; if (behind && now - prev < 30) return;
+    const gap = now - prev, ms = Math.min(100, gap); prev = now; step(Math.min(.05, ms / 1000));
+    if (!behind) { avg += (ms - avg) * .04; held += ms; } else if (gap < 2000) { avg += (Math.min(400, gap) - avg) * .08; held += gap; }       // a gap that long is a tab you left, not a slow frame
     if (++count && now - since > 500) { $('fps').textContent = Math.round(count * 1000 / (now - since)) + ' fps'; count = 0; since = now; }
-    if (mode === 'auto' && held > 2500 && !document.hidden) {                 // trade pixels for smoothness, never the other way round
+    if (behind && held > 3000 && !document.hidden && avg > 48) { held = 0; if (scale > .34) { scale *= .8; resize(); } else if (avg > 80) { renderer.setAnimationLoop(null); return tell('fail'); } }       // too slow for this computer: the page goes back to a still picture
+    if (!behind && mode === 'auto' && held > 2500 && !document.hidden) {                 // trade pixels for smoothness, never the other way round
       if (avg > 21 && scale > .42) { scale = Math.max(.42, scale * .86); held = 0; if (scale < .55) { detail = .6; rain.update.detail = detail; world.grass.geometry.instanceCount = 100000; world.meadow.geometry.instanceCount = world.meadow.userData.count * .6 | 0; } resize(); }
       else if (avg < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); held = 0; resize(); }
     }
-    if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); }
+    if ((ui += ms) > 200) { ui = 0; $('mph').textContent = Math.round(W.speed(gLocal) * 2.237); tell('wind', { mph: Math.round(W.speed(gLocal) * 2.237) }); }
   };
   window.storm = { DOORS, use, near, sound, get menu() { return menu; }, set menu(v) { menu = menuTo = v; if (!v) { Object.assign(W.p, mine); Object.assign(W.live, mine); W.U.uWet.value = 1; } }, THREE, W, me, step, post, renderer, camera, world, quality, stop: () => renderer.setAnimationLoop(null), stats: () => ({ avg, scale, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
   if (!location.hash.includes('hold')) renderer.setAnimationLoop(loop);
 
   // ---- controls
-  const snap = () => ({ ...mine, vol: sound.vol, quality: mode, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
+  const snap = () => ({ ...mine, vol: sound.vol, quality: chosen, look: 3 }), save = () => { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } };
   window.claude?.hot?.snapshot(() => ({ ...snap(), me: { x: me.x, y: me.y, fl: me.fl, z: me.z, yaw: me.yaw, pitch: me.pitch } }));
   const CTL = ['rain', 'wind', 'gust', 'mist', 'lightning', 'time'], told = () => { $('clock').textContent = clock(mine.time); $('time').setAttribute('aria-valuetext', clock(mine.time)); };
-  const show = () => { for (const n of CTL) $(n).value = mine[n]; told(); $('vol').value = sound.vol; $('quality').value = mode; };
+  const show = () => { for (const n of CTL) $(n).value = mine[n]; told(); $('vol').value = sound.vol; $('quality').value = chosen; };
   for (const n of CTL) $(n).addEventListener('input', e => { mine[n] = +e.target.value; if (n === 'rain') mine.clear = skyFor(mine.rain); if (!menuTo) { W.p[n] = mine[n]; W.p.clear = mine.clear; } told(); save(); });
-  $('vol').addEventListener('input', e => { sound.vol = +e.target.value; save(); }); $('quality').addEventListener('change', e => { quality(e.target.value); save(); });
+  $('vol').addEventListener('input', e => { sound.vol = +e.target.value; save(); }); $('quality').addEventListener('change', e => { quality(chosen = e.target.value); save(); });
   for (const b of document.querySelectorAll('[data-scene]')) b.onclick = () => { Object.assign(mine, SCENES[b.dataset.scene]); if (calm) mine.lightning = 0; if (!menuTo) Object.assign(W.p, mine); show(); save(); }; show();
   const squall = () => W.squall(me, 1, 48); $('squall').onclick = squall;
   const panel = v => { $('panel').hidden = !v; for (const b of ['tune', 'options']) $(b).setAttribute('aria-expanded', v); }; $('tune').onclick = () => panel($('panel').hidden);
   let entered = false; const view = $('view'), lock = () => { try { view.requestPointerLock?.()?.catch?.(() => { }); } catch { } };
   // ---- menu: the storm rolls in when you start, and clears when you come back
   const body = document.body, begin = () => {
-    if (entered) return; entered = true; menuTo = 0; W.rate = calm ? 9 : .62; Object.assign(W.p, mine); W.nextFront = 7; W.nextBolt = 6.5; panel(false); body.className = 'play'; view.focus(); if (matchMedia('(pointer:fine)').matches) lock();
+    if (entered) return; entered = true; menuTo = 0; if (BACK) quality(chosen); W.rate = calm ? 9 : .62; Object.assign(W.p, mine); W.nextFront = 7; W.nextBolt = 6.5; panel(false); body.className = 'play'; view.focus(); if (matchMedia('(pointer:fine)').matches) lock();
     setTimeout(() => { if (entered) W.rate = 1.6; }, 9000); sound.start().catch(() => { $('note').textContent = 'Sound could not load here.'; });
   };
-  const leave = () => { if (!entered) return; entered = false; keys.clear(); move.x = move.y = 0; document.exitPointerLock?.(); menuTo = 1; if (menu === 0) menu = .001; W.rate = calm ? 9 : .9; Object.assign(W.p, SCENES.calm); W.pulses = []; panel(false); body.className = 'menu'; document.activeElement?.blur?.(); };
+  const leave = () => { if (!entered) return; entered = false; keys.clear(); move.x = move.y = 0; document.exitPointerLock?.(); menuTo = 1; if (menu === 0) menu = .001; W.rate = calm ? 9 : .9; Object.assign(W.p, idle); if (BACK) { backdrop(); tell('left'); } W.pulses = []; panel(false); body.className = 'menu'; document.activeElement?.blur?.(); };
+  if (BACK) {
+    addEventListener('message', e => { if (e.source !== parent || !e.data) return; if (e.data.storm === 'enter') begin();
+      if (e.data.storm === 'weather') { const at = Math.max(0, Math.min(2, +e.data.at || 0)), a = at < 1 ? SCENES.calm : SCENES.goldenStorm, b = at < 1 ? SCENES.goldenStorm : SCENES.hardRain, m = at < 1 ? at : at - 1; idle = {}; for (const k in a) if (typeof a[k] === 'number') idle[k] = a[k] + (b[k] - a[k]) * m;       // 0 calm sunset, 1 rain with the sun in it, 2 the full storm
+        idle.lightning *= .6; if (calm) idle.lightning = 0; if (menuTo) { W.rate = .9; Object.assign(W.p, idle); } } });
+    $('home').hidden = false; $('home').onclick = leave; $('leave').textContent = 'Back to the site'; $('keys').firstChild.textContent = $('keys').textContent.replace('M menu', 'M back to the site');
+  }
+  tell('ready');
   body.className = 'menu'; $('go').onclick = begin; $('options').onclick = () => panel($('panel').hidden); $('leave').onclick = leave;
   const look = (dx, dy, k) => { me.yaw -= dx * k; me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - dy * k)); };
   addEventListener('mousemove', e => { if (document.pointerLockElement === view) look(e.movementX, e.movementY, .0021); });
@@ -146,7 +161,7 @@ async function boot(kept) {
   view.addEventListener('pointerdown', e => { if (!entered) return; if (e.pointerType === 'mouse') { panel(false); lock(); } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, walk: e.pointerType !== 'mouse' && e.clientX < innerWidth * .4 }); view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || document.pointerLockElement) return; if (p.walk) { const c = v => Math.max(-1, Math.min(1, v / 60)); move.x = c(e.clientX - p.sx); move.y = c(e.clientY - p.sy); } else look(e.clientX - p.x, e.clientY - p.y, .0042); p.x = e.clientX; p.y = e.clientY; });
   for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (ptr.get(e.pointerId)?.walk) move.x = move.y = 0; ptr.delete(e.pointerId); });
-  addEventListener('keydown', e => { if (!entered && e.code === 'Enter' && document.activeElement === body) return begin(); if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
+  addEventListener('keydown', e => { if (!entered && !BACK && e.code === 'Enter' && document.activeElement === body) return begin(); if (!entered || /INPUT|SELECT/.test(e.target.tagName) && e.code.startsWith('Arrow')) return; if (/^(Arrow|Space)/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); keys.add(e.code); if (e.repeat) return;
     if (e.code === 'KeyG') squall(); if (e.code === 'KeyM') return leave(); if (e.code === 'KeyL' && !calm) W.strike(me, true); if (e.code === 'KeyE') use(near()); if (e.code === 'KeyK' && !calm) W.strike(me, true, true); if (e.code === 'KeyT') { document.exitPointerLock?.(); panel($('panel').hidden); } if (e.code === 'KeyH') $('hud').classList.toggle('bare'); });
   $('act').onclick = () => { use(near()); view.focus(); };
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());

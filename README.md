@@ -8,4 +8,6 @@ My portfolio site, plus the projects small enough to live inside it. Each projec
 | Dec 2026 | [Calf](calf/): a first-person game on Wall Street at 3 am | Game | Early version |
 | 2026 | [ATLAS](https://theatlas.stream): a social network built from scratch | Website | Live |
 
-**Adding a project:** make a folder with an `index.html` and a `README.md`, add a row here, and copy a block in the `projects` list near the top of `index.html`.
+**The home page** (`index.html`) is styled after ATLAS, with the Storm engine running live behind it. On phones, and on computers too slow for it, still pictures from `img/` (`sky-0` calm, `sky-1` rain, `sky-2` storm) take its place.
+
+**Adding a project:** make a folder with an `index.html` and a `README.md`, add a row here, and copy one `<article>` in `index.html` (search it for `EDIT`).

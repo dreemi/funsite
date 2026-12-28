@@ -31,6 +31,7 @@ body{--fade:opacity .9s}
 #msg{max-width:40ch;margin:0}#msg:empty{display:none}
 #view{transition:opacity 1.6s}body.loading #view{opacity:0}
 body.loading #menu button,body.failed #menu button,body.failed #line,body.menu #line{display:none}
+.backdrop #menu{display:none}
 body.play #menu{opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
 </style>
 <main id="menu">
@@ -62,7 +63,7 @@ body.menu #panel{top:auto;bottom:clamp(26px,9vh,104px);background:none;padding:0
   <div id="gauge"><span id="mph">0</span> mph gust here<p id="keys"><span>WASD walk · Shift run · E doors · G squall · L lightning · T tune · H hide · M menu</span></p></div>
   <button id="act" hidden><kbd>E</kbd><span id="actw"></span></button>
   <span id="fps" aria-hidden="true"></span>
-  <div id="bar2"><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
+  <div id="bar2"><button id="home" hidden>Back to the site</button><button id="squall">Send a squall</button><button id="tune" aria-expanded="false" aria-controls="panel">Tune</button></div>
 </div>
 <div id="panel" hidden>
   <div class="wx scenes" role="group" aria-label="Ready-made weather"><button data-scene="hardRain">Hard rain</button><button data-scene="goldenStorm">Stormy sunset</button><button data-scene="calm">Calm sunset</button></div>
