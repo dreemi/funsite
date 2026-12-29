@@ -29,9 +29,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 </defs></svg>
 
 <style>
-/* On wide screens the site stays centered, with dark empty sides. */
-@media(min-width:1441px){body{background:var(--dark) fixed}#shell{border:solid #2c4a60;border-width:0 1px;box-shadow:0 0 60px #0009}}
-#shell{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:182px minmax(0,1fr);min-height:100vh;background:linear-gradient(#35607f,#223c53 190px,var(--deep) 760px)}
+/* On wide screens the site stays centered between slim dark sides, which grow with the window. */
+@media(min-width:1361px){body{background:var(--dark) fixed}#shell{border:solid #2c4a60;border-width:0 1px;box-shadow:0 0 60px #0009}}
+#shell{max-width:min(1800px,100vw - 2*clamp(0px,(100vw - 1360px)*.14,80px));margin:0 auto;display:grid;grid-template-columns:182px minmax(0,1fr);min-height:100vh;background:linear-gradient(#35607f,#223c53 190px,var(--deep) 760px)}
 #side{position:relative;overflow:hidden;overflow:clip;display:flex;flex-direction:column;padding:18px 0 0 20px}
 #side .bg{position:absolute;width:300px;height:210px;left:42px;top:176px;color:#8fd3ff;opacity:.1;transform:rotate(-16deg)}
 .logo{display:block;position:relative;text-align:center;margin-right:20px;color:#fff;line-height:1.1}.logo:hover{text-decoration:none;color:#fff}
@@ -81,7 +81,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 .demo canvas{display:block;width:100%;aspect-ratio:1;background:var(--dark)}.demo .tree{cursor:grab;touch-action:pan-y}.demo .tree:active{cursor:grabbing}
 .demo p{margin:0;padding:8px 9px;font-size:14.5px;line-height:1.4}.demo p:nth-of-type(1){order:1}.demo .tree{order:0}.demo .grid{order:2}.demo p:nth-of-type(2){order:3}
 .demo .all{order:4;border-top:1px solid var(--line);padding:2px 9px}.demo label{display:flex;gap:9px;align-items:center;min-height:44px}.demo input{width:19px;height:19px;accent-color:#6cc4fa}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:26px;max-width:1240px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) clamp(286px,19vw,340px);gap:28px}
 @media(max-width:940px){.cols{grid-template-columns:minmax(0,1fr)}.cols .demo,#v-tip .demo{grid-template-columns:repeat(2,minmax(0,1fr))}.cols .demo .grid,#v-tip .demo .grid{order:0}.cols .demo .all,#v-tip .demo .all{grid-column:1/-1}}
 /* Nup sits on the top edge of the demo box. His seat is 66% of the way down the picture, so top is -66% of his height. */
 .perch{--h:186px;position:relative;margin-top:44px}.perch>h2{text-align:left;padding-left:12px}
@@ -104,8 +104,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 </div><div><div class="info perch"><button id="nup" class="nup" type="button" aria-label="Nup, the mascot"><img class="holo" src="nup-hologram.webp" alt="" draggable="false"><img class="smile" src="nup-mix.webp" alt="" draggable="false"></button><h2>See a trick work</h2><div id="demo-home"></div></div></div></div></section>
 
 <style>
-#v-tip.page,#v-tip.file{max-width:1240px}#v-tip.both #pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
-#v-tip .info{float:right;width:286px;margin:4px 0 20px 28px}#v-tip.both .info{float:none;width:auto;margin:0 0 20px}
+#v-tip.both #pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+#v-tip .info{float:right;width:clamp(286px,19vw,340px);margin:4px 0 20px 28px}#v-tip.both .info{float:none;width:auto;margin:0 0 20px}
 .notes{border:1px solid #6d93b0;background:var(--box);margin:0 0 18px;max-width:820px;display:flow-root}.notes div{display:flex;gap:14px;align-items:center;padding:10px 14px}.notes div+div{border-top:1px solid #6d93b0}
 .notes svg{flex:none;width:50px;height:50px;padding:7px;color:#e6f6ff;background:linear-gradient(#5fb4e6,#2d6a92);border:1px solid #8fd3ff}.notes p{margin:0}.notes em{color:var(--red);font-style:normal}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;padding:10px 12px}.facts dt{font-weight:600;color:#fff}.facts dd{margin:0}.facts dd::first-letter{text-transform:uppercase}
@@ -114,7 +114,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 .md{clear:none}.md h2{overflow:hidden}.md li{margin:6px 0}.md ul,.md ol{padding-left:26px}.md code{font:14.5px "JetBrains Mono",Consolas,monospace;background:var(--deep);padding:1px 5px}
 table{border-collapse:collapse;width:100%;font-size:15.5px;background:var(--box)}th,td{text-align:start;vertical-align:top;padding:9px 12px;border:1px solid var(--line)}th{background:linear-gradient(#3d6b8c,#2f5571);color:#fff;font-weight:600}
 .raw{margin:0;padding:16px 18px;border:1px solid var(--line);background:var(--deep);font:14px/1.65 "JetBrains Mono",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.fg{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;max-width:1240px}.tree-list{align-self:start;border:1px solid var(--line);background:var(--box)}.tree-list a{display:block;padding:9px 13px;overflow-wrap:anywhere}.tree-list a+a{border-top:1px solid var(--line)}
+.fg{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px}.tree-list{align-self:start;border:1px solid var(--line);background:var(--box)}.tree-list a{display:block;padding:9px 13px;overflow-wrap:anywhere}.tree-list a+a{border-top:1px solid var(--line)}
 .tree-list small{display:block;font-size:14px;color:var(--soft)}.tree-list a[aria-current]{background:linear-gradient(#a9dfff,#6bbdf0);color:#0b1b28;font-weight:600}.tree-list a[aria-current] small{color:#17344a;font-weight:400}
 @media(max-width:940px){.fg,#v-tip.both #pair{grid-template-columns:minmax(0,1fr)}#v-tip .info{float:none;width:auto;margin:0 0 20px}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:block;border:1px solid var(--line)}.stack tr+tr{border-top:0}.stack td{display:block;border:0;padding:4px 12px}}
