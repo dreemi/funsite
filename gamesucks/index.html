@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Sucks</title>
+<meta name="description" content="A wiki of specific game development tricks, made for people and AIs to look up.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Gelasio:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>
+/* Classic game wiki layout in dark blues, with bright sky blue for anything you can click. One dark look in both themes. */
+:root{--bg:#1c2b3b;--ink:#dbe7f0;--soft:#a3b9ca;--link:#7ccbff;--hot:#b9e4ff;--line:#3f6480;--edge:#57a9d8;--box:#233a4f;--deep:#142130;--red:#ff8d7a}
+*{box-sizing:border-box;min-width:0}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:Gelasio,Georgia,serif;font-weight:400;line-height:1.2;color:#fff;border-bottom:1px solid var(--line);text-wrap:balance}
+h1{font-size:33px;margin:0 0 14px;padding-bottom:7px}h2{font-size:25px;margin:32px 0 10px;padding-bottom:4px}h3{font-size:18px;font-weight:600;margin:22px 0 6px;color:#fff}
+a{color:var(--link);text-decoration:none}a:hover{color:var(--hot);text-decoration:underline}b,strong{font-weight:600;color:#fff}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.scroll,pre{overflow-x:auto}code{overflow-wrap:anywhere}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="150"><stop offset="0" stop-color="#c9edff"/><stop offset="1" stop-color="#41a9ec"/></linearGradient>
+<mask id="holes"><rect x="-20" y="-20" width="240" height="190" fill="#fff"/><path d="M48 41h12v11h11v12H60v11H48V64H37V52h11z"/><circle cx="146" cy="42" r="7"/><circle cx="162" cy="58" r="7"/><circle cx="130" cy="58" r="7"/><circle cx="146" cy="74" r="7"/><circle cx="76" cy="90" r="12"/><circle cx="124" cy="90" r="12"/></mask>
+<path id="whole" d="M58 16c8 0 10 6 18 6h48c8 0 10-6 18-6 26 0 38 18 45 50l9 45c4 20-6 33-20 33-12 0-19-8-28-20-7-10-12-13-22-13H74c-10 0-15 3-22 13-9 12-16 20-28 20-14 0-24-13-20-33l9-45C20 34 32 16 58 16z"/>
+<clipPath id="half-l"><path d="M-20-20H108L92 38l18 16-20 26 16 18-10 72H-20z"/></clipPath><clipPath id="half-r"><path d="M220-20H108L92 38l18 16-20 26 16 18-10 72H220z"/></clipPath>
+<symbol id="pad" viewBox="-14 0 228 162"><g style="fill:var(--pad,currentColor)"><g transform="translate(-9 4) rotate(-9 60 80)"><g clip-path="url(#half-l)"><use href="#whole" mask="url(#holes)"/></g></g><g transform="translate(9 4) rotate(9 140 80)"><g clip-path="url(#half-r)"><use href="#whole" mask="url(#holes)"/></g></g></g></symbol>
+<symbol id="i-draft" viewBox="0 0 48 48"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M10 5h19l9 9v14M10 5v38h14M28 5v10h10M16 21h14M16 28h9"/><path fill="currentColor" d="M41 27l5 5-12 12-7 2 2-7z"/></symbol>
+<symbol id="i-cold" viewBox="0 0 48 48"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M24 4v40M7 14l34 20M41 14L7 34M18 8l6 5 6-5M18 40l6-5 6 5M8 21l6-3-1-7M40 27l-6 3 1 7M40 21l-6-3 1-7M8 27l6 3-1 7"/></symbol>
+</defs></svg>
+
+<style>
+#shell{display:grid;grid-template-columns:182px minmax(0,1fr);min-height:100vh;background:linear-gradient(#35607f,#223c53 190px,var(--deep) 760px)}
+#side{position:relative;overflow:hidden;overflow:clip;display:flex;flex-direction:column;padding:18px 0 0 20px}
+#side .bg{position:absolute;width:300px;height:210px;left:42px;top:176px;color:#8fd3ff;opacity:.1;transform:rotate(-16deg)}
+.logo{display:block;position:relative;text-align:center;margin-right:20px;color:#fff;line-height:1.1}.logo:hover{text-decoration:none;color:#fff}
+.logo svg{--pad:url(#g);width:116px;height:82px;display:block;margin:0 auto 6px;color:#6cc4fa;filter:drop-shadow(0 3px 8px #0d1a26a0)}
+.logo span{font-weight:600;font-size:23px}
+#side nav{position:relative;z-index:1;margin:22px 0 40px}#side nav h2{font:500 14px Barlow,"Segoe UI",sans-serif;color:var(--soft);margin:20px 0 5px;padding:0 0 5px;border:0;background:linear-gradient(90deg,var(--line),transparent) left bottom/100% 1px no-repeat}
+#side nav a{display:block;padding:3px 10px 3px 0;font-size:15px;line-height:1.4}#side nav a[aria-current]{color:#fff;font-weight:600}
+/* Nup, the mascot: a hologram whose scan lines clear as he smiles, half way to full color. --h is his full height. */
+.nup{width:calc(var(--h)*.6);padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent}
+.nup img{position:absolute;left:0;top:0;width:100%;height:var(--h);pointer-events:none}
+.nup .holo{filter:drop-shadow(0 0 5px #6cc4faa0);-webkit-mask:repeating-linear-gradient(#000 0 2px,#0009 2px 3px);mask:repeating-linear-gradient(#000 0 2px,#0009 2px 3px);animation:holo 7s infinite}
+.nup .smile{opacity:0;filter:drop-shadow(0 0 5px #6cc4faa0)}.nup img{transition:opacity .2s}
+.nup.happy .smile,.nup:focus-visible .smile{opacity:1}.nup.happy .holo,.nup:focus-visible .holo{opacity:0;animation:none}
+@keyframes holo{0%,91%,94%,97%,100%{opacity:1}92.5%{opacity:.72}95.5%{opacity:.85}}
+@media(hover:hover){.nup:hover .smile{opacity:1}.nup:hover .holo{opacity:0;animation:none}}
+/* On every page but the main one he sits at the bottom of the sidebar, cut off below the knees, and stays in view as you scroll. */
+#nup-side{--h:clamp(110px,(100vh - 500px)/.645,236px);position:sticky;bottom:0;flex:none;margin:auto 0 0 4px;height:calc(var(--h)*.645);clip-path:inset(-14px -14px 0)}
+/* tilted a little around his hand, so the hand rests on the bottom edge; the scan lines stay level */
+#nup-side img{transform:rotate(-4.5deg);transform-origin:12% 66%}#nup-side .holo{position:absolute;inset:-16px -16px auto;height:calc(var(--h) + 32px)}#nup-side .holo img{left:16px;top:16px;width:calc(100% - 32px)}
+@media(max-height:570px) and (min-width:701px){#nup-side{opacity:.45}}
+#right{display:flex;flex-direction:column}
+#bar{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 20px;min-height:66px;padding-right:20px}
+#tabs{display:flex;height:42px}
+#tabs>*{border:0;border-left:1px solid #4b7c9d;background:linear-gradient(#ffffff00,#6cc4fa30);padding:0 14px;color:var(--link);font-size:15px;display:flex;align-items:center;white-space:nowrap}
+#tabs>:last-child{border-right:1px solid #4b7c9d}#tabs button:hover{color:var(--hot);background:linear-gradient(#ffffff00,#6cc4fa60)}
+#tabs span,#tabs [aria-pressed=true]{background:linear-gradient(#ffffff00,var(--bg) 85%);color:#fff;height:43px;position:relative;z-index:1}
+.find{display:flex}.find input{flex:1;height:44px;padding:0 13px;border:1px solid var(--edge);border-radius:3px 0 0 3px;background:var(--deep);font-size:16px}.find input::placeholder{color:#8fa8ba}
+.find input:focus{outline:0;border-color:var(--hot);box-shadow:0 0 0 3px #6cc4fa45}
+.find button{height:44px;padding:0 16px;border:0;border-radius:0 3px 3px 0;background:linear-gradient(#9adcff,#4fb0ee);color:#0b1b28;font-weight:600}.find button:hover{background:linear-gradient(#c2eaff,#6fc3f7)}
+#top{width:min(320px,45%);margin-bottom:9px}#top input,#top button{height:36px}#top input{font-size:16px}
+#body{flex:1;background:var(--bg);border:1px solid var(--edge);border-right:0;border-bottom:0;padding:26px 28px 70px}
+@media(max-width:700px){#shell{grid-template-columns:minmax(0,1fr)}#side{padding:12px 16px 4px}#nup-side{--h:84px;position:absolute;right:16px;top:3px;margin:0}#side .bg{top:-30px;left:auto;right:-60px}.logo{display:flex;align-items:center;gap:10px;margin:0}.logo svg{width:52px;height:37px;margin:0}
+#side nav{display:flex;gap:0 18px;overflow-x:auto;margin:10px 0 0}#side nav h2{display:none}#side nav div{display:flex;flex:none;gap:18px}#side nav a{white-space:nowrap;flex:none;padding:11px 0}
+#bar{flex-wrap:wrap;min-height:0;padding:0 16px;flex-direction:column-reverse;align-items:stretch}#top{width:100%;margin:0}#tabs>*{padding:0 11px}#body{padding:20px 16px 60px;border-left:0}}
+</style>
+<div id="shell">
+<aside id="side"><svg class="bg" aria-hidden="true"><use href="#pad"/></svg>
+<a class="logo" href="#browse"><svg aria-hidden="true"><use href="#pad"/></svg><span>Game Sucks</span></a>
+<nav aria-label="Library"><div><a href="#browse">Main page</a><a href="#files">All files</a></div><h2>Tips</h2><div id="s-tips"></div><h2>For AIs</h2><div><a href="#file-agents">Instructions</a><a href="#file-index">Index</a><a href="#file-template">Blank tip</a></div><h2>Tests</h2><div><a href="#file-tests-laggy-forest">Laggy forest</a></div></nav>
+<button id="nup-side" class="nup" type="button" aria-label="Nup, the mascot" hidden><span class="holo"><img src="nup-hologram.webp" alt="" draggable="false"></span><img class="smile" src="nup-mix.webp" alt="" draggable="false"></button></aside>
+<div id="right"><div id="bar"><div id="tabs"><span>Main page</span></div><form class="find" id="top" hidden><input id="topq" type="search" aria-label="Find a fix" placeholder="Find a fix"><button>Go</button></form></div>
+<main id="body">
+
+<style>
+.info{border:1px solid var(--edge);background:var(--deep);font-size:15px}.info>h2{font:600 17px/1.3 Barlow,"Segoe UI",sans-serif;text-align:center;margin:3px;padding:7px 10px;border:0;background:linear-gradient(#a9dfff,#6bbdf0);color:#0b1b28}
+.demo{display:grid;grid-template-columns:minmax(0,1fr);margin:0 3px}
+.demo canvas{display:block;width:100%;aspect-ratio:1;background:#0c1826}.demo .tree{cursor:grab;touch-action:pan-y}.demo .tree:active{cursor:grabbing}
+.demo p{margin:0;padding:8px 9px;font-size:14.5px;line-height:1.4}.demo p:nth-of-type(1){order:1}.demo .tree{order:0}.demo .grid{order:2}.demo p:nth-of-type(2){order:3}
+.demo .all{order:4;border-top:1px solid var(--line);padding:2px 9px}.demo label{display:flex;gap:9px;align-items:center;min-height:44px}.demo input{width:19px;height:19px;accent-color:#6cc4fa}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:26px;max-width:1240px}
+@media(max-width:940px){.cols{grid-template-columns:minmax(0,1fr)}.cols .demo,#v-tip .demo{grid-template-columns:repeat(2,minmax(0,1fr))}.cols .demo .grid,#v-tip .demo .grid{order:0}.cols .demo .all,#v-tip .demo .all{grid-column:1/-1}}
+/* Nup sits on the top edge of the demo box. His seat is 66% of the way down the picture, so top is -66% of his height. */
+.perch{--h:186px;position:relative;margin-top:44px}.perch>h2{text-align:left;padding-left:12px}
+#nup{position:absolute;z-index:2;right:4px;top:calc(var(--h)*-.66);height:var(--h)}
+@media(max-width:940px){.perch{margin-top:128px}}
+.lab{display:block;font-size:17px;margin:0 0 6px;color:var(--soft)}.tries{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:4px}
+.tries button{border:0;background:none;padding:9px 0;color:var(--link);text-align:left}.tries button:hover{color:var(--hot);text-decoration:underline}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.bar p{margin:0;color:var(--soft)}
+.fields{display:flex}.fields button{min-height:40px;padding:0 14px;border:1px solid var(--line);background:linear-gradient(#2f4f69,#263f56);color:var(--link)}.fields button+button{border-left:0}.fields [aria-pressed=true]{background:linear-gradient(#9adcff,#4fb0ee);color:#0b1b28;font-weight:600}
+.tip{margin-top:14px;padding:15px 18px;border:1px solid var(--line);background:linear-gradient(#2b4962,var(--box) 90px)}.tip:hover{border-color:var(--edge)}
+.tip h3{margin:0;font-size:20px;line-height:1.3}.tip q{font-style:italic;color:var(--soft)}.tip p{margin:8px 0}
+.st{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 22px;font-size:15px;color:var(--soft)}.st b{color:var(--red)}.none{max-width:60ch}
+</style>
+<section id="v-browse"><div class="cols"><div>
+ <h1>Game Sucks</h1>
+ <label class="lab" for="q">Find a fix</label>
+ <form class="find" onsubmit="event.preventDefault()"><input id="q" type="search" autocomplete="off" placeholder="my forest is killing my FPS"><button>Go</button></form>
+ <div class="tries" id="tries"></div>
+ <h2>Tips</h2><div class="bar"><p id="count">Loading tips...</p><div class="fields" id="fields"></div></div><div id="tips"></div>
+</div><div><div class="info perch"><button id="nup" class="nup" type="button" aria-label="Nup, the mascot"><img class="holo" src="nup-hologram.webp" alt="" draggable="false"><img class="smile" src="nup-mix.webp" alt="" draggable="false"></button><h2>See a trick work</h2><div id="demo-home"></div></div></div></div></section>
+
+<style>
+#v-tip.page,#v-tip.file{max-width:1240px}#v-tip.both #pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+#v-tip .info{float:right;width:286px;margin:4px 0 20px 28px}#v-tip.both .info{float:none;width:auto;margin:0 0 20px}
+.notes{border:1px solid #6d93b0;background:var(--box);margin:0 0 18px;max-width:820px;display:flow-root}.notes div{display:flex;gap:14px;align-items:center;padding:10px 14px}.notes div+div{border-top:1px solid #6d93b0}
+.notes svg{flex:none;width:50px;height:50px;padding:7px;color:#e6f6ff;background:linear-gradient(#5fb4e6,#2d6a92);border:1px solid #8fd3ff}.notes p{margin:0}.notes em{color:var(--red);font-style:normal}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:0;padding:10px 12px}.facts dt{font-weight:600;color:#fff}.facts dd{margin:0}.facts dd::first-letter{text-transform:uppercase}
+#toc{display:inline-block;border:1px solid var(--line);background:var(--box);padding:9px 18px 10px 14px;margin:6px 0 0}#toc p{margin:0;font-weight:600;color:#fff}#toc p button{border:0;background:none;color:var(--link);padding:4px 6px;font-size:15px}
+#toc ol{margin:3px 0 0;padding-left:22px;color:var(--soft)}#t-toc button{border:0;background:none;color:var(--link);padding:3px 4px;text-align:left}#toc button:hover{color:var(--hot);text-decoration:underline}
+.md{clear:none}.md h2{overflow:hidden}.md li{margin:6px 0}.md ul,.md ol{padding-left:26px}.md code{font:14.5px "JetBrains Mono",Consolas,monospace;background:var(--deep);padding:1px 5px}
+table{border-collapse:collapse;width:100%;font-size:15.5px;background:var(--box)}th,td{text-align:start;vertical-align:top;padding:9px 12px;border:1px solid var(--line)}th{background:linear-gradient(#3d6b8c,#2f5571);color:#fff;font-weight:600}
+.raw{margin:0;padding:16px 18px;border:1px solid var(--line);background:var(--deep);font:14px/1.65 "JetBrains Mono",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.fg{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;max-width:1240px}.tree-list{align-self:start;border:1px solid var(--line);background:var(--box)}.tree-list a{display:block;padding:9px 13px;overflow-wrap:anywhere}.tree-list a+a{border-top:1px solid var(--line)}
+.tree-list small{display:block;font-size:14px;color:var(--soft)}.tree-list a[aria-current]{background:linear-gradient(#a9dfff,#6bbdf0);color:#0b1b28;font-weight:600}.tree-list a[aria-current] small{color:#17344a;font-weight:400}
+@media(max-width:940px){.fg,#v-tip.both #pair{grid-template-columns:minmax(0,1fr)}#v-tip .info{float:none;width:auto;margin:0 0 20px}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:block;border:1px solid var(--line)}.stack tr+tr{border-top:0}.stack td{display:block;border:0;padding:4px 12px}}
+</style>
+<section id="v-tip" hidden><h1 id="t-title"></h1><div id="pair"><div id="t-main">
+ <div class="info"><h2 id="box-title"></h2><div id="demo-tip"></div><dl class="facts" id="t-facts"></dl></div>
+ <div class="notes" id="t-notes"></div><p id="t-one"></p>
+ <div id="toc"><p>Contents <button id="hide">hide</button></p><ol id="t-toc"></ol></div>
+ <article class="md" id="t-page"></article></div><div id="t-file" hidden><pre class="raw"></pre></div></div></section>
+
+<section id="v-files" hidden><h1>All files</h1><p>These text files are the database. The rest of this site is just a nicer way to read them.</p><div class="fg"><div class="tree-list" id="tree"></div><pre class="raw" id="f-text"></pre></div></section>
+</main></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.0/marked.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const about={'AGENTS.md':'The instructions the AI follows','CLAUDE.md':'Points Claude at AGENTS.md','INDEX.md':'One line per tip, read first','README.md':'The front page for people','TEMPLATE.md':'Blank tip to copy'};
+const slug=p=>'file-'+p.replace(/\.md$/,'').replace(/[^A-Za-z0-9]+/g,'-').toLowerCase();
+let files=[],tips=[],field='all',mode='page';
+
+// ---- read a tip file: settings between the --- lines, then the text ----
+function parse(f){
+  const m=f.text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);if(!m)return null;
+  const t={path:f.path,raw:f.text,body:m[2],symptoms:[]};let key='';
+  for(const l of m[1].split('\n')){
+    const item=l.match(/^\s+-\s+"?(.*?)"?\s*$/),kv=l.match(/^(\w+):\s*(.*)$/);
+    if(item&&key==='symptoms')t.symptoms.push(item[1]);else if(kv){key=kv[1];if(kv[2])t[key]=kv[2]}
+  }
+  t.one=(t.body.match(/\*\*In one sentence:\*\*\s*(.*)/)||[])[1]||'';
+  t.origin=t.body.split('## Who used it')[1]||'';
+  return t;
+}
+const passed=t=>/^passed/i.test(t.cold_test||''),approved=t=>t.approved_by&&t.approved_by!=='nobody yet';
+const status=t=>[approved(t)?'Approved by '+esc(t.approved_by):'<b>Draft</b>, nobody has approved it',
+  passed(t)?'Passed the cold test':/^failed/i.test(t.cold_test||'')?'<b>Failed</b> the cold test: AIs already know it':'Cold test not run',
+  /\|\s*confirmed\s*\|/.test(t.origin)?'Origin confirmed by its developer':/worked out by fans/.test(t.origin)?'Origin worked out by fans':'Origin is a rumor'];
+function md(s){
+  const r=new marked.Renderer();r.html=x=>esc(x.text??x);
+  const box=document.createElement('div');box.innerHTML=marked.parse(s,{renderer:r});
+  box.querySelectorAll('a').forEach(a=>{if(!/^https?:/.test(a.getAttribute('href')))a.replaceWith(...a.childNodes)});
+  box.querySelectorAll('table').forEach(t=>t.classList.add('stack'));return box.innerHTML;
+}
+
+// ---- list and search ----
+const stop=new Set('a an the my is are it its i me to of in on at and or when that this with for so too very really game games'.split(' '));
+const words=s=>(s.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(w=>!stop.has(w));
+function score(t,q){
+  const strong=words(t.symptoms.join(' ')+' '+t.title+' '+t.topic+' '+t.id),weak=new Set(words(t.body));
+  return q.reduce((n,w)=>n+(strong.some(s=>s.startsWith(w)||(s.length>3&&w.startsWith(s)))?3:weak.has(w)?1:0),0)/(q.length*3);
+}
+function list(){
+  const q=words($('q').value);
+  const hit=tips.filter(t=>field==='all'||t.field===field).map(t=>[q.length?score(t,q):1,t]).filter(x=>x[0]>=.34).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  $('count').textContent=q.length?`${hit.length} of ${tips.length} ${tips.length===1?'tip matches':'tips match'}`:`${tips.length} ${tips.length===1?'tip':'tips'} so far`;
+  $('tips').innerHTML=hit.map(t=>`<div class="tip"><h3><a href="#tip-${esc(t.id)}">${esc(t.title)}</a></h3><q>${esc(t.symptoms[0]||'')}</q><p>${esc(t.one)}</p><ul class="st">${status(t).map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('')
+    ||`<p class="none">No tip for that yet. The library tells the AI to say so and help normally, never to stretch a tip that doesn't fit.</p>`;
+}
+
+// ---- pages ----
+function show(){
+  const h=location.hash.slice(1)||'browse',t=tips.find(t=>'tip-'+t.id===h),f=files.find(f=>slug(f.path)===h),v=t?'tip':(f||h==='files')?'files':'browse';
+  for(const s of ['browse','tip','files'])$('v-'+s).hidden=s!==v;
+  document.querySelectorAll('#side nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+h||(h==='files'&&a.hash==='#files')));
+  $('tabs').innerHTML=t?[['page','Tip'],['file','What the AI reads'],['both','Side by side']].map(([m,n])=>`<button data-m="${m}" aria-pressed="${m===mode}">${n}</button>`).join(''):`<span>${v==='files'?'Files':'Main page'}</span>`;
+  $('top').hidden=v==='browse';$('nup-side').hidden=v==='browse';
+  if(t){
+    $('t-title').textContent=t.title;$('t-one').textContent=t.one;
+    const n=[];
+    if(!approved(t))n.push(['i-draft','<b>This tip is a draft.</b> Nobody has approved it yet.']);
+    if(/^failed/i.test(t.cold_test||''))n.push(['i-cold','<b>This tip <em>failed</em> the cold test.</b> AIs already suggest this trick without the library. It stays as the example of the format.']);
+    $('t-notes').innerHTML=n.map(([i,x])=>`<div><svg aria-hidden="true"><use href="#${i}"/></svg><p>${x}</p></div>`).join('');$('t-notes').hidden=!n.length;
+    $('t-facts').innerHTML=[['Field',t.field],['Topic',t.topic],['Works in',t.works_in],['Effort',t.effort],['Origin',status(t)[2]],['Last checked',t.last_checked]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
+    $('t-page').innerHTML=md(t.body.replace(/^\s*# .*\n/,'').replace(/\*\*In one sentence:\*\*.*\n/,''));
+    $('t-toc').innerHTML=[...$('t-page').querySelectorAll('h2')].map((x,i)=>`<li><button data-i="${i}">${esc(x.textContent)}</button></li>`).join('');
+    $('t-file').firstElementChild.textContent=t.raw;$('box-title').textContent=t.title;setMode(mode);
+    $('demo-tip').hidden=t.id!=='octahedral-impostors';if(!$('demo-tip').hidden)$('demo-tip').append(demo);
+  }else $('demo-home').append(demo);
+  if(v==='files'){
+    const cur=f||files.find(f=>f.path==='AGENTS.md')||files[0];
+    $('tree').innerHTML=files.map(x=>`<a href="#${slug(x.path)}"${x===cur?' aria-current="true"':''}>${esc(x.path)}<small>${esc(about[x.path]||(x.path.startsWith('tips/')?'A tip':'A test and its results'))}</small></a>`).join('');
+    $('f-text').textContent=cur.text;
+  }
+}
+function setMode(m){mode=m;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.m===m);
+  $('v-tip').className=m;$('t-main').hidden=m==='file';$('t-file').hidden=m==='page'}
+$('tabs').onclick=e=>{if(e.target.dataset.m)setMode(e.target.dataset.m)};
+$('t-toc').onclick=e=>{const i=e.target.dataset.i;if(i)$('t-page').querySelectorAll('h2')[i].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('toc').onclick=e=>{if(e.target.id==='hide'){const h=$('t-toc').toggleAttribute('hidden');e.target.textContent=h?'show':'hide'}};
+$('top').onsubmit=e=>{e.preventDefault();$('q').value=$('topq').value;$('topq').value='';$('q').oninput();location.hash='browse'};
+$('q').oninput=()=>{list();window.claude?.hot?.snapshot?.(()=>({q:$('q').value}))};
+$('tries').onclick=e=>{if(e.target.tagName==='BUTTON'){$('q').value=e.target.textContent;$('q').oninput()}};
+$('fields').onclick=e=>{const f=e.target.dataset.f;if(f){field=f;for(const b of $('fields').children)b.setAttribute('aria-pressed',b.dataset.f===f);list()}};
+
+// ---- the tree demo: one flat picture, mixed from the grid ----
+const demo=document.createElement('div');demo.className='demo';
+demo.innerHTML=`<canvas class="tree" tabindex="0" role="img" aria-label="A tree you can turn by dragging or with the arrow keys"></canvas><canvas class="grid" role="img" aria-label="All 64 pictures, with the ones in use outlined"></canvas>
+<p>Drag the tree. It's a flat picture, not 3D. Blurry edges this close are why games only use it far away.</p><p>These 64 photos are all it has. Outlined ones are showing now.</p>
+<div class="all"><label><input type="checkbox" id="blend" checked> Blend the three nearest photos</label></div>`;
+const [tc,gc]=demo.querySelectorAll('canvas'),N=8,C=192,img=new Image();tc.width=tc.height=560;gc.width=gc.height=480;
+let yaw=.5,pitch=.42,drag=null,touched=matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+function draw(){
+  const x=Math.cos(pitch)*Math.sin(yaw),y=Math.sin(pitch),z=Math.cos(pitch)*Math.cos(yaw),s=Math.abs(x)+y+Math.abs(z);
+  const u=((x+z)/s+1)/2*(N-1),v=((x-z)/s+1)/2*(N-1),i=Math.min(N-2,Math.floor(u)),j=Math.min(N-2,Math.floor(v)),a=u-i,b=v-j;
+  // the grid square is cut into two triangles; the view sits in one of them, which gives three photos and three weights
+  let use=a>b?[[i,j,1-a],[i+1,j,a-b],[i+1,j+1,b]]:[[i,j,1-b],[i,j+1,b-a],[i+1,j+1,a]];
+  if(!demo.querySelector('#blend').checked){use.sort((p,q)=>q[2]-p[2]);use=[[use[0][0],use[0][1],1]]}
+  const t=tc.getContext('2d'),g=gc.getContext('2d'),k=gc.width/N;
+  t.clearRect(0,0,560,560);t.globalCompositeOperation='lighter';
+  for(const [p,q,w] of use){t.globalAlpha=w;t.drawImage(img,p*C,q*C,C,C,0,0,560,560)}
+  g.globalAlpha=1;g.clearRect(0,0,480,480);g.globalAlpha=1;g.drawImage(img,0,0,480,480);g.globalAlpha=1;g.strokeStyle='#7ccbff';
+  for(const [p,q,w] of use){g.lineWidth=2+w*5;g.strokeRect(p*k+4,q*k+4,k-8,k-8)}
+}
+function spin(n){if(!touched&&img.complete&&n-last>40){yaw+=.012;last=n;draw()}if(!touched)requestAnimationFrame(spin)}
+const turn=(dx,dy)=>{touched=true;yaw-=dx;pitch=Math.max(.04,Math.min(1.15,pitch+dy));draw()};
+tc.onpointerdown=e=>{drag=[e.clientX,e.clientY];tc.setPointerCapture(e.pointerId)};
+tc.onpointermove=e=>{if(!drag)return;turn((e.clientX-drag[0])*.01,(e.clientY-drag[1])*.008);drag=[e.clientX,e.clientY]};
+tc.onpointerup=tc.onpointercancel=()=>drag=null;
+tc.onkeydown=e=>{const d={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(d){e.preventDefault();turn(...d)}};
+demo.querySelector('#blend').onchange=draw;
+img.onload=()=>{draw();requestAnimationFrame(spin)};img.src='atlas.webp';
+$('demo-home').append(demo);
+
+// ---- Nup: hovering clears the scan lines and makes him smile (in the styles above); a tap or click does it for a moment ----
+for(const n of document.querySelectorAll('.nup')){let calm;n.onclick=()=>{n.classList.add('happy');clearTimeout(calm);calm=setTimeout(()=>n.classList.remove('happy'),1800)}}
+
+fetch('library.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  files=d;tips=d.filter(f=>f.path.startsWith('tips/')).map(parse).filter(Boolean);
+  $('tries').innerHTML=tips.flatMap(t=>t.symptoms.slice(1,3)).slice(0,3).map(s=>`<button>${esc(s)}</button>`).join('');
+  $('s-tips').innerHTML=tips.map(t=>`<a href="#tip-${esc(t.id)}">${esc(t.id.replace(/-/g,' ').replace(/^./,c=>c.toUpperCase()))}</a>`).join('');
+  $('fields').innerHTML=['all',...new Set(tips.map(t=>t.field))].map(f=>`<button data-f="${esc(f)}" aria-pressed="${f==='all'}">${esc(f[0].toUpperCase()+f.slice(1))}</button>`).join('');
+  const start=s=>{if(s?.q)$('q').value=s.q;list();show()};
+  window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}).catch(()=>{$('count').textContent='The tips could not be loaded. Reload the page to try again.'});
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+}</script>
+</body></html>
