@@ -47,6 +47,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 .nup.happy .smile,.nup:focus-visible .smile{opacity:1}.nup.happy .holo,.nup:focus-visible .holo{opacity:0;animation:none}
 @keyframes holo{0%,91%,94%,97%,100%{opacity:1}92.5%{opacity:.72}95.5%{opacity:.85}}
 @media(hover:hover){.nup:hover .smile{opacity:1}.nup:hover .holo{opacity:0;animation:none}}
+/* A plain name tag, in the empty space beside his head, after a short wait like a normal tooltip. */
+@media(hover:hover) and (min-width:701px){.nup::after{content:"Nup";position:absolute;left:60%;top:calc(var(--h)*.05);padding:1px 6px 2px;border:1px solid #d0d0d0;background:#1f1f1f;color:#fff;font:12px/1.4 "Segoe UI",system-ui,sans-serif;opacity:0;pointer-events:none}.nup:hover::after{opacity:1;transition:opacity .1s .4s}}
 /* On every page but the main one he sits at the bottom of the sidebar, cut off below the knees, and stays in view as you scroll. */
 #nup-side{--h:clamp(110px,(100vh - 500px)/.645,236px);position:sticky;bottom:0;flex:none;margin:auto 0 0 4px;height:calc(var(--h)*.645);clip-path:inset(-14px -14px 0)}
 /* tilted a little around his hand, so the hand rests on the bottom edge; the scan lines stay level */
