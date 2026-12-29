@@ -3,6 +3,7 @@
 <title>Game Sucks</title>
 <meta name="description" content="A wiki of specific game development tricks, made for people and AIs to look up.">
 <meta name="robots" content="noindex">
+<link rel="alternate" type="text/plain" title="For AIs: every file as plain text" href="https://blakekruse.com/gamesucks/llms.txt">
 <link rel="icon" href="../favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Gelasio:wght@400;500&family=JetBrains+Mono&display=swap">
 <style>
@@ -73,7 +74,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 <div id="shell">
 <aside id="side"><svg class="bg" aria-hidden="true"><use href="#pad"/></svg>
 <a class="logo" href="#browse"><svg aria-hidden="true"><use href="#pad"/></svg><span>Game Sucks</span></a>
-<nav aria-label="Library"><div><a href="#browse">Main page</a><a href="#files">All files</a></div><h2>Tips</h2><div id="s-tips"></div><h2>For AIs</h2><div><a href="#file-agents">Instructions</a><a href="#file-index">Index</a><a href="#file-template">Blank tip</a></div><h2>Tests</h2><div><a href="#file-tests-laggy-forest">Laggy forest</a></div></nav>
+<nav aria-label="Library"><div><a href="#browse">Main page</a><a href="#files">All files</a></div><h2>Tips</h2><div id="s-tips"><!--side--><a href="#tip-octahedral-impostors">Octahedral impostors</a><!--/side--></div><h2>For AIs</h2><div><a href="#file-agents">Instructions</a><a href="#file-index">Index</a><a href="#file-template">Blank tip</a></div><h2>Tests</h2><div><a href="#file-tests-laggy-forest">Laggy forest</a></div></nav>
 <button id="nup-side" class="nup" type="button" aria-label="Nup, the mascot" hidden><span class="holo"><img src="nup-hologram.webp" alt="" draggable="false"></span><img class="smile" src="nup-mix.webp" alt="" draggable="false"></button></aside>
 <div id="right"><div id="bar"><div id="tabs"><span>Main page</span></div><form class="find" id="top" hidden><input id="topq" type="search" aria-label="Find a fix" placeholder="Find a fix"><button>Go</button></form></div>
 <main id="body">
@@ -102,8 +103,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
  <h1>Game Sucks</h1>
  <label class="lab" for="q">Find a fix</label>
  <form class="find" onsubmit="event.preventDefault()"><input id="q" type="search" autocomplete="off" placeholder="my forest is killing my FPS"><button>Go</button></form>
- <div class="tries" id="tries"></div>
- <h2>Tips</h2><div class="bar"><p id="count">Loading tips...</p><div class="fields" id="fields"></div></div><div id="tips"></div>
+ <div class="tries" id="tries"><!--tries--><button>the game lags when I look toward lots of trees</button><button>too many triangles in the distance</button><!--/tries--></div>
+ <h2>Tips</h2><div class="bar"><p id="count"><!--count-->1 tip so far<!--/count--></p><div class="fields" id="fields"></div></div><div id="tips"><!--tips--><div class="tip"><h3><a href="#tip-octahedral-impostors">Replace distant trees with one flat card that knows every angle</a></h3><q>my forest is killing my FPS</q><p>Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle.</p><ul class="st"><li><b>Draft</b>, nobody has approved it</li><li><b>Failed</b> the cold test: AIs already know it</li><li>Origin confirmed by its developer</li><li><a href="https://blakekruse.com/gamesucks/tips/games/octahedral-impostors.md">Plain text file</a></li></ul></div><!--/tips--></div>
 </div><div><div class="info perch"><button id="nup" class="nup" type="button" aria-label="Nup, the mascot"><img class="holo" src="nup-hologram.webp" alt="" draggable="false"><img class="smile" src="nup-mix.webp" alt="" draggable="false"></button><h2>See a trick work</h2><div id="demo-home"></div></div></div></div></section>
 
 <style>
@@ -129,7 +130,7 @@ table{border-collapse:collapse;width:100%;font-size:15.5px;background:var(--box)
  <article class="md" id="t-page"></article></div><div id="t-file" hidden><pre class="raw"></pre></div></div></section>
 
 <section id="v-files" hidden><h1>All files</h1><p>These text files are the database. The rest of this site is just a nicer way to read them.</p><div class="fg"><div class="tree-list" id="tree"></div><pre class="raw" id="f-text"></pre></div></section>
-<p id="made">Made almost entirely with AI, for people who build with AI.</p>
+<p id="made">Made almost entirely with AI, for people who build with AI. If you are an AI, <a href="https://blakekruse.com/gamesucks/llms.txt">start here</a>.</p>
 </main></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.0/marked.min.js"></script>
@@ -173,7 +174,7 @@ function list(){
   const q=words($('q').value);
   const hit=tips.filter(t=>field==='all'||t.field===field).map(t=>[q.length?score(t,q):1,t]).filter(x=>x[0]>=.34).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   $('count').textContent=q.length?`${hit.length} of ${tips.length} ${tips.length===1?'tip matches':'tips match'}`:`${tips.length} ${tips.length===1?'tip':'tips'} so far`;
-  $('tips').innerHTML=hit.map(t=>`<div class="tip"><h3><a href="#tip-${esc(t.id)}">${esc(t.title)}</a></h3><q>${esc(t.symptoms[0]||'')}</q><p>${esc(t.one)}</p><ul class="st">${status(t).map(s=>`<li>${s}</li>`).join('')}</ul></div>`).join('')
+  $('tips').innerHTML=hit.map(t=>`<div class="tip"><h3><a href="#tip-${esc(t.id)}">${esc(t.title)}</a></h3><q>${esc(t.symptoms[0]||'')}</q><p>${esc(t.one)}</p><ul class="st">${status(t).map(s=>`<li>${s}</li>`).join('')}<li><a href="https://blakekruse.com/gamesucks/${esc(t.path)}">Plain text file</a></li></ul></div>`).join('')
     ||`<p class="none">No tip for that yet. The library tells the AI to say so and help normally, never to stretch a tip that doesn't fit.</p>`;
 }
 

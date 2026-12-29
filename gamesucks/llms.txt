@@ -1,0 +1,18 @@
+# Game Sucks
+
+> A library of specific, clever tricks from real game projects, written so an AI can find the right one for a problem and fit it to the user's code. Every file below is plain text.
+
+## Start here
+
+- [AGENTS.md](https://blakekruse.com/gamesucks/AGENTS.md): Instructions: how to use the library and how to draft a tip. Read this first.
+- [INDEX.md](https://blakekruse.com/gamesucks/INDEX.md): One line per tip: file, field, what the user would notice, the trick.
+- [TEMPLATE.md](https://blakekruse.com/gamesucks/TEMPLATE.md): Blank tip to copy.
+- [README.md](https://blakekruse.com/gamesucks/README.md): The front page for people.
+
+## Tips
+
+- [Replace distant trees with one flat card that knows every angle](https://blakekruse.com/gamesucks/tips/games/octahedral-impostors.md): Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle. Users say: "my forest is killing my FPS"; "the game lags when I look toward lots of trees"; "too many triangles in the distance"; "my flat billboard trees look fake or pop when I move around them". Approved by: nobody yet. Cold test: failed, 3 of 3 AIs suggested it unprompted (2026-12-29). Kept as the format example.
+
+## Tests
+
+- [tests/laggy-forest.md](https://blakekruse.com/gamesucks/tests/laggy-forest.md)
