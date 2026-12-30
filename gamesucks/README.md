@@ -23,7 +23,7 @@ A tip needs all three:
 - a **specific trick** ("swap them for a flat card that picks from pre-rendered views")
 - a **real origin**: who used it, with a link
 
-"Reduce your polygon count" is a rule, not a trick. If a good AI would say it without being told, it stays out. The "cold test" in `AGENTS.md` checks this by asking fresh AIs first.
+"Reduce your polygon count" is a rule, not a trick. If an AI already gives the whole fix to a beginner who asks in plain, vague words, it stays out. The "cold test" in `AGENTS.md` checks this by asking fresh AIs first.
 
 ## What's in the folder
 

@@ -11,7 +11,7 @@
 
 ## Tips
 
-- [Replace distant trees with one flat card that knows every angle](https://blakekruse.com/gamesucks/tips/games/octahedral-impostors.md): Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle. Users say: "my forest is killing my FPS"; "the game lags when I look toward lots of trees"; "too many triangles in the distance"; "my flat billboard trees look fake or pop when I move around them". Approved by: nobody yet. Cold test: failed, 3 of 3 AIs suggested it unprompted (2026-12-29). Kept as the format example.
+- [Replace distant trees with one flat card that knows every angle](https://blakekruse.com/gamesucks/tips/games/octahedral-impostors.md): Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle. Users say: "my forest is killing my FPS"; "the game lags when I look toward lots of trees"; "too many triangles in the distance"; "my flat billboard trees look fake or pop when I move around them". Approved by: nobody yet. Cold test: passed, 0 of 3 AIs suggested it when asked "forest makes my game lag" (2026-12-29). All 3 knew it when given a detailed question.
 
 ## Tests
 

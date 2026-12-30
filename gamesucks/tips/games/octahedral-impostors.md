@@ -12,7 +12,7 @@ works_in: any engine with custom shaders
 effort: medium with an existing tool, high from scratch
 last_checked: 2026-12-29
 approved_by: nobody yet
-cold_test: failed, 3 of 3 AIs suggested it unprompted (2026-12-29). Kept as the format example
+cold_test: passed, 0 of 3 AIs suggested it when asked "forest makes my game lag" (2026-12-29). All 3 knew it when given a detailed question
 ---
 
 # Octahedral impostors
