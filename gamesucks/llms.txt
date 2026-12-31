@@ -1,18 +1,277 @@
 # Game Sucks
 
-> A library of specific, clever tricks from real game projects, written so an AI can find the right one for a problem and fit it to the user's code. Every file below is plain text.
+> Things Blake Kruse makes: games, websites, tools and more. All of it is below as plain text.
 
-## Start here
+## Storm engine
 
-- [AGENTS.md](https://blakekruse.com/gamesucks/AGENTS.md): Instructions: how to use the library and how to draft a tip. Read this first.
-- [INDEX.md](https://blakekruse.com/gamesucks/INDEX.md): One line per tip: file, field, what the user would notice, the trick.
-- [TEMPLATE.md](https://blakekruse.com/gamesucks/TEMPLATE.md): Blank tip to copy.
-- [README.md](https://blakekruse.com/gamesucks/README.md): The front page for people.
+Games, December 2026. Playable. Made with three.js, with Claude.
+Page: https://blakekruse.com/gamesucks/#storm
+Try it: https://blakekruse.com/storm/
 
-## Tips
+Storm engine is a first-person weather simulator set at an old weather station beside a highway. It started with one idea: really hard rain that arrives in waves of wind and mist.
 
-- [Replace distant trees with one flat card that knows every angle](https://blakekruse.com/gamesucks/tips/games/octahedral-impostors.md): Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle. Users say: "my forest is killing my FPS"; "the game lags when I look toward lots of trees"; "too many triangles in the distance"; "my flat billboard trees look fake or pop when I move around them". Approved by: nobody yet. Cold test: passed, 0 of 3 AIs suggested it when asked "forest makes my game lag" (2026-12-29). All 3 knew it when given a detailed question.
+### The weather
+One map of moving gusts slides across the whole world. The rain, mist, puddles, grass, trees, radar and sound all read that same map, so the gust you see crossing the field is the gust that hits you. The rain, wind and thunder are real recordings.
 
-## Tests
+You can climb the tower, open and shut the doors, and watch the storm come in on the radar. Shutting a door muffles the storm outside.
 
-- [tests/laggy-forest.md](https://blakekruse.com/gamesucks/tests/laggy-forest.md)
+### Trivia
+- It runs behind the home page of [blakekruse.com](https://blakekruse.com/), with the rain turned down.
+- One lightning strike in fifty hits the rod on the tower, and the whole building burns white.
+- For a while, black squares kept showing up on screen. A few bad numbers in the lighting were spreading into everything around them. The first fix didn't catch them all, so every material in the game now checks for them.
+
+### The far trees
+This is the best trick in it. Most of the distant trees aren't 3D at all. They're flat pictures that know every angle, an idea called **octahedral impostors**. Try it with the tree in the box.
+
+**In one sentence:** Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle.
+
+#### Problem
+A detailed tree can have thousands of triangles. Far away it covers a few pixels, but the graphics card still processes every triangle. Multiply by a forest and the frame rate drops.
+
+The usual fix, a flat picture that turns to face the camera (a "billboard"), shows the same side of the tree from everywhere. It looks wrong as soon as you move around it or see it from above.
+
+#### Is this really your problem?
+Run two quick checks and watch the frame time:
+
+1. **Hide every tree past about 100 metres.** Big improvement: distant trees are the cost, keep going. No change: this tip won't help.
+2. **Put the trees back and halve the screen resolution.** Little change: the triangles or the number of draw calls (separate orders sent to the graphics card) are the cost. Big improvement: you are paying per pixel, often from see-through leaves stacked on each other. Impostors may help less then, because their cards have see-through areas too.
+
+Also count draw calls. If every tree is its own draw call, fix that first with instancing (drawing many copies in one order). That alone may be enough.
+
+#### The trick
+1. **Bake once.** Put cameras around the tree and render it from each one into a grid inside a single image (an "atlas"). A 12 x 12 grid holds 144 views.
+2. **Place the cameras with an octahedron.** Unfolding an octahedron, a shape like two pyramids stuck together, turns "direction" into "position on a flat square" with cheap maths. The views end up spread fairly evenly, and the shader can find the right one almost for free. For trees use only the upper half ("hemi-octahedral"), since nobody sees a tree from underground.
+3. **Draw far trees as one card each.** The shader takes the direction from tree to camera, converts it to a grid position, and finds the **three** nearest views.
+4. **Blend those three by closeness.** This is what stops the tree from snapping between pictures.
+5. **Keep real trees up close** and swap at a distance.
+
+#### Why it works
+The work moves from every frame to once, ahead of time. A far tree now costs a couple of triangles and a few image lookups, however detailed the original was.
+
+Real numbers from Fortnite in 2018: standing in one forest, impostors removed about 500,000 triangles from the frame. The main pine used a 12 x 12 grid and small farm trees got by with 8 x 8.
+
+#### Tradeoffs
+- **Image memory.** Fortnite's cost about 6.8 MB per tree type. Phones got smaller 1024-pixel images.
+- **Draw calls can go up.** Each tree type needs its own material. Fortnite paid around 600 extra draw calls when viewing the whole island.
+- **Slight blur** from blending three views. Hard to see when the tree is small on screen.
+- **Setup work.** You need a baking step and a custom shader.
+
+#### When it breaks
+- **Close up.** It is a flat card, and you can tell. The inventor's rule of thumb is to use it when the tree is around a tenth of the screen or smaller.
+- **Thin, sparse trees.** Bare branches show noisy errors. Dense crowns look best.
+- **Camera below the tree** when you baked only the upper half.
+- **Moving sun or weather.** If light is baked into the pictures, it stays put when the sun moves. Bake plain colour plus a second atlas of surface directions ("normals") and light it live.
+- **Wind.** The pictures don't move. Sway the whole card slightly, or swap where the motion is too small to see. *(not from the source)*
+- **Few trees, or cheap trees.** The setup costs more than it saves.
+
+#### Still worth using today?
+**Yes for** web games, phones, and engines without automatic detail reduction.
+
+**Check first in Unreal Engine 5.** Its Nanite system reduces detail by itself. Epic wrote that Fortnite moved trees to Nanite in Chapter 4, with roughly 300,000 to 500,000 vertices each. Impostors haven't vanished there, though: a December 2026 bug report on Epic's forum describes Fortnite tree assets that still use them at the farthest distance.
+
+#### How to adapt it
+Start with an existing tool. Write your own only if none fits.
+
+| Engine | Start here |
+|---|---|
+| three.js | [agargaro/octahedral-impostor](https://github.com/agargaro/octahedral-impostor), MIT licence, marked work in progress. It isn't a finished npm package, so copy the code in |
+| Unreal | [ImpostorBaker](https://github.com/ictusbrucks/ImpostorBaker), the original, made for UE 4.19 |
+| Godot | [Godot-Octahedral-Impostors](https://github.com/SIsilicon/Godot-Octahedral-Impostors). Check that it supports your Godot version |
+
+Settings to start from: upper half only, 12 x 12 views, 2048-pixel atlas, swap at about 100 metres. The three.js library's demo draws 200,000 trees with 16 x 16 views, a 2048 atlas and a 100-unit swap.
+
+**Traps that are easy to miss:**
+- **Don't show only the nearest view.** It pops at every step. The inventor tried it and blended three instead.
+- **Each borrowed view needs its own projection.** Reusing one view's card coordinates for the other two makes the picture slide and distort.
+- **Undo each tree's rotation** before picking a view, or a tree turned 90 degrees shows the wrong side. *(not from the source)*
+- **Leave empty space around each picture and spread the leaf colour into it.** Otherwise far trees get dark outlines or pieces of the neighbouring picture. *(not from the source)*
+- **Keep far trees from going bald.** Shrunken copies of the image ("mipmaps") average leaves with empty space, so crowns thin out with distance. Build the small copies so they keep the same leaf coverage.
+- **Swap no earlier than the picture can handle.** If the tree on screen is no larger than its baked picture, the swap is hard to notice and may not need a fade.
+- **Trim the card's empty corners.** One developer cut about 30% of the pixels by using a 5-point outline around all views combined. Trimming each view separately didn't help much, because three are blended.
+
+#### Who used it
+| Who | How sure | Source |
+|---|---|---|
+| **Ryan Brucks at Epic, for Fortnite.** Published the octahedral version and a free tool in March 2018. He says impostors themselves were not new and credits earlier research | confirmed | [His write-up](https://shaderbits.com/blog/octahedral-impostors) |
+| **Bruneton and Neyret, 2011.** Earlier forest research that Brucks cites | confirmed | [Paper](https://hal.inria.fr/hal-00650120/file/article.pdf) |
+| **GTA 6.** Players' posts say its distant trees are cards built from many views. We found no statement from Rockstar | worked out by fans | [Post on X](https://x.com/Speclizer_/status/2129993864899420404) (seen only as a search preview), [analysis of a similar screenshot](https://vault80.com/blog/impostors-eight-quads/) |
+| **Storm engine**, Blake Kruse's three.js weather simulator | confirmed | You're on its page. Before and after FPS not recorded |
+
+Other sources: [three.js forum thread](https://discourse.threejs.org/t/a-forest-of-octahedral-impostors/85735) (demo settings, trimming, swapping), [Vault 80](https://vault80.com/blog/impostors-eight-quads/) (keeping leaf coverage), [Epic on Nanite in Fortnite](https://www.unrealengine.com/tech-blog/bringing-nanite-to-fortnite-battle-royale-in-chapter-4?lang=en-US), [bug report on Epic's forum](https://forums.unrealengine.com/t/12-06-2026-update-broke-master-material-of-trees-impostor/2877983).
+- Picture: https://blakekruse.com/gamesucks/img/storm-1.webp (Lightning over the weather station)
+- Picture: https://blakekruse.com/gamesucks/img/storm-5.webp (A direct hit on the tower. Only 1 in 50 strikes finds the lightning rod)
+- Picture: https://blakekruse.com/gamesucks/img/storm-2.webp (The top of the tower, with a candle lit)
+- Picture: https://blakekruse.com/gamesucks/img/storm-3.webp (The room downstairs)
+- Picture: https://blakekruse.com/gamesucks/img/storm-4.webp (The same field on a clear evening)
+- Picture: https://blakekruse.com/gamesucks/img/storm-6.webp (Looking out from the tower. The far trees are flat pictures)
+
+## Calf
+
+Games, December 2026. Playable, no enemies yet. Made with three.js and Blender, with Claude.
+Page: https://blakekruse.com/gamesucks/#calf
+Try it: https://blakekruse.com/calf/
+Code: https://github.com/dreemi/calf
+
+Calf is a first-person game set high up in a Wall Street skyscraper. You have a prosthetic arm, a shiny black revolver and the whole place to yourself.
+
+### What you can do
+Nearly everything can be picked up, thrown or broken. An elevator links the office floors to a dark, candle-lit dining floor, and a small robot is still cleaning.
+
+It runs in the browser on a computer with a mouse and keyboard. It's about 55 MB, so give it a minute to load.
+
+### Trivia
+- It grew out of an earlier prototype, [Faun](https://blakekruse.com/gamesucks/#faun).
+- Picture: https://blakekruse.com/gamesucks/img/calf-1.webp (The main floor)
+- Picture: https://blakekruse.com/gamesucks/img/calf-2.webp (The office)
+- Picture: https://blakekruse.com/gamesucks/img/calf-3.webp (The dining floor upstairs)
+
+## Faun
+
+Games, December 2026. Prototype, became Calf. Made with three.js, with Claude.
+Page: https://blakekruse.com/gamesucks/#faun
+
+Faun is the prototype that came before [Calf](https://blakekruse.com/gamesucks/#calf). It was an attempt at a realistic first-person shooter in the browser, set somewhere like Pavlov's House in Stalingrad.
+
+### The idea
+No waves of enemies and no zombies. The goal was a place where everything reacts the way it should, so a bullet hitting wood doesn't sound like one hitting brick.
+
+## Subterfuge Cell
+
+Games, October 2026. Prototype. Made with Godot 4.4.
+Page: https://blakekruse.com/gamesucks/#subterfuge
+
+Subterfuge Cell rebuilds Spies vs Mercs, the two-against-two mode from *Splinter Cell: Chaos Theory*. Spies play in third person and mercs in first person, like the original.
+
+### How a match works
+The spies win a round by hacking two of the three terminals. The mercs win by running out the clock or using up the spies' respawns. Then the sides swap.
+
+You can play with bots, or online with up to three friends while bots fill the empty seats.
+
+### Gadgets
+Each side has its own tools, and most have a way to be beaten.
+
+| Spies | Mercs |
+|---|---|
+| Smoke, flash and chaff grenades | Proximity mines |
+| Noise-makers to lure guards away | Gas and frag grenades |
+| Sticky cameras you can look through | Motion tracker |
+| Night vision and thermal goggles | A view that shows spy electronics through walls |
+
+### Trivia
+- There's also a 2D top-down version, one click away on the main menu.
+- Spies can talk to a merc while holding him.
+- The pictures here are brightened a little. The real thing is darker, which is the point.
+- Picture: https://blakekruse.com/gamesucks/img/subterfuge-1.webp (The orphanage from the woods)
+- Picture: https://blakekruse.com/gamesucks/img/subterfuge-2.webp (The terrace)
+- Picture: https://blakekruse.com/gamesucks/img/subterfuge-3.webp (The whole map from above, with the objectives marked)
+
+## Dustyard
+
+Games, October 2026. Playable on Windows. Made with C++ and raylib.
+Page: https://blakekruse.com/gamesucks/#dustyard
+Code: https://github.com/dreemi/myFPS1
+
+Dustyard is a first-person shooter written in C++. You can play against bots, or host a game for up to eight people on your own network or over the internet.
+
+### The maps
+**Redoubt** is long and wide, with a round stone fort in the middle, forests on both ends, and open fields down the sides. Each team also has a lookout tower that rises above the trees.
+
+**Dustyard** is a small town with three routes that meet at a plaza with a well.
+- Picture: https://blakekruse.com/gamesucks/img/dustyard-1.webp (The woods on Redoubt)
+- Picture: https://blakekruse.com/gamesucks/img/dustyard-2.webp (The stone fort in the middle of Redoubt)
+- Picture: https://blakekruse.com/gamesucks/img/dustyard-3.webp (A street in Dustyard)
+- Picture: https://blakekruse.com/gamesucks/img/dustyard-4.webp (The open farmland on Redoubt)
+
+## ATLAS
+
+Websites, October 2026. Online. Made with Next.js, TypeScript and Supabase.
+Page: https://blakekruse.com/gamesucks/#atlas
+Try it: https://theatlas.stream
+
+ATLAS is a social network. One account gets you a feed, message boards, group chat with voice, and a profile you can put any background behind.
+
+### Trivia
+- Its look is heavily based on Steam.
+- [blakekruse.com](https://blakekruse.com/) borrows its look from ATLAS, and so do the dark edges of this site.
+- Picture: https://blakekruse.com/gamesucks/img/atlas-1.webp (A profile)
+- Picture: https://blakekruse.com/gamesucks/img/atlas-2.webp (On a phone)
+
+## blakekruse.com
+
+Websites, December 2026. Online. Made with HTML and three.js, with Claude.
+Page: https://blakekruse.com/gamesucks/#blakekruse
+Try it: https://blakekruse.com/
+
+This is Blake's main site, with the projects that made the cut. The weather behind the page is the [Storm engine](https://blakekruse.com/gamesucks/#storm) running live, and you can step inside it.
+- Picture: https://blakekruse.com/gamesucks/img/blakekruse-1.webp (The top of the page)
+
+## Game Sucks
+
+Websites, December 2026. You're looking at it. Made with HTML, with Claude.
+Page: https://blakekruse.com/gamesucks/#gamesucks
+
+Game Sucks is a home for the things Blake makes, including the ones that aren't finished, didn't go anywhere, or were just for fun.
+
+### Before this
+It started as a library of clever game tricks for AIs to look up. The name is what you'd yell at the AI: "game sucks!! fix it make no mistakes!!" It only ever had one tip, about [trees](https://blakekruse.com/gamesucks/#trees), which now lives on the Storm engine page.
+
+### Trivia
+- The logo is a controller someone snapped in half.
+- [Nup](https://blakekruse.com/gamesucks/#nup) is on every page. There's never more than one of him.
+- Picture: https://blakekruse.com/gamesucks/img/gamesucks-1.webp (The main page, while Nup was out)
+
+## ArcKit
+
+Tools, October 2026. Works, not online yet. Made with TypeScript, runs in the browser.
+Page: https://blakekruse.com/gamesucks/#arckit
+
+ArcKit is a home design tool. You fly around like creative mode in Minecraft and place things by aiming, except that the walls have real lengths and thicknesses.
+
+### What it does
+- Walls, rooms, doors, windows, stairs, posts and roofs, plus furniture and paint
+- Several floors, with a flat plan view next to the 3D one
+- Exact sizes if you type them, in feet or meters
+- Day and night
+- Saves a drawing that opens in AutoCAD, Rhino, SketchUp or Revit
+- Picture: https://blakekruse.com/gamesucks/img/arckit-1.webp (The example house with its roof hidden)
+- Picture: https://blakekruse.com/gamesucks/img/arckit-2.webp (The same house with the roof on)
+- Picture: https://blakekruse.com/gamesucks/img/arckit-3.webp (At night, with the porch lamp lit)
+
+## AutoFisher
+
+Tools, December 2026. Personal tool. Made with Python and Tkinter, with Claude.
+Page: https://blakekruse.com/gamesucks/#autofisher
+
+AutoFisher is a small Windows app that fishes by itself in a Roblox game. You calibrate it once for your screen, then leave it running.
+- Picture: https://blakekruse.com/gamesucks/img/autofisher-1.webp (Gone fishing)
+
+## SMP map
+
+Minecraft, December 2026. Finished. Made with Gaea and WorldPainter, with Claude.
+Page: https://blakekruse.com/gamesucks/#smp-map
+Try it: https://claude.ai/artifact/WvSua1wJTeaoKUSNBLMXY4
+
+This is a custom map made for a Minecraft server's next world. The goal was varied land that gives builders a lot to work with, and a realistic coastline instead of a simple shape.
+
+### Places
+There are about 30 named places. Some of them:
+
+- A volcano island with lava showing in the middle
+- Stepped, rainbow-colored hot springs
+- Badlands with a natural bridge between the two biggest rocks
+- A forest of stone pillars, a chasm and a sinkhole
+- A castle island
+- Chalk, white-sand and other beaches
+- Picture: https://blakekruse.com/gamesucks/img/map-2.webp (The 3D viewer)
+- Picture: https://blakekruse.com/gamesucks/img/map-1.webp (The whole map from above)
+
+## Nup
+
+Art, December 2026. Always around.
+Page: https://blakekruse.com/gamesucks/#nup
+
+Nup is the mascot of this site. He's kind of a cyber goer assistant thing. On this site he's a hologram, and he smiles if you hover over him or tap him.
+
+### Trivia
+- His pose is based on a photo of Blake.
+- His suit is inspired by the diving suits in *Cyberpunk 2077*.

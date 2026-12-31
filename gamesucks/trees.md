@@ -1,21 +1,3 @@
----
-id: octahedral-impostors
-title: Replace distant trees with one flat card that knows every angle
-field: games
-topic: performance
-symptoms:
-  - "my forest is killing my FPS"
-  - "the game lags when I look toward lots of trees"
-  - "too many triangles in the distance"
-  - "my flat billboard trees look fake or pop when I move around them"
-works_in: any engine with custom shaders
-effort: medium with an existing tool, high from scratch
-last_checked: 2026-12-29
-approved_by: nobody yet
-cold_test: passed, 0 of 3 AIs suggested it when asked "forest makes my game lag" (2026-12-29). All 3 knew it when given a detailed question
----
-
-# Octahedral impostors
 
 **In one sentence:** Photograph a tree from many angles ahead of time, store the photos as a grid in one image, and draw each far tree as a single flat card showing the photos closest to the current camera angle.
 
@@ -89,6 +71,6 @@ Settings to start from: upper half only, 12 x 12 views, 2048-pixel atlas, swap a
 | **Ryan Brucks at Epic, for Fortnite.** Published the octahedral version and a free tool in March 2018. He says impostors themselves were not new and credits earlier research | confirmed | [His write-up](https://shaderbits.com/blog/octahedral-impostors) |
 | **Bruneton and Neyret, 2011.** Earlier forest research that Brucks cites | confirmed | [Paper](https://hal.inria.fr/hal-00650120/file/article.pdf) |
 | **GTA 6.** Players' posts say its distant trees are cards built from many views. We found no statement from Rockstar | worked out by fans | [Post on X](https://x.com/Speclizer_/status/2129993864899420404) (seen only as a search preview), [analysis of a similar screenshot](https://vault80.com/blog/impostors-eight-quads/) |
-| **Storm engine**, Blake Kruse's three.js weather simulator | confirmed | No link yet. Before and after FPS not recorded |
+| **Storm engine**, Blake Kruse's three.js weather simulator | confirmed | You're on its page. Before and after FPS not recorded |
 
 Other sources: [three.js forum thread](https://discourse.threejs.org/t/a-forest-of-octahedral-impostors/85735) (demo settings, trimming, swapping), [Vault 80](https://vault80.com/blog/impostors-eight-quads/) (keeping leaf coverage), [Epic on Nanite in Fortnite](https://www.unrealengine.com/tech-blog/bringing-nanite-to-fortnite-battle-royale-in-chapter-4?lang=en-US), [bug report on Epic's forum](https://forums.unrealengine.com/t/12-06-2026-update-broke-master-material-of-trees-impostor/2877983).
